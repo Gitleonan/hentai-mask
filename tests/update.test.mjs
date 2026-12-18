@@ -333,3 +333,35 @@ test('自动检查在 6 小时内复用本地缓存，不再请求接口', async
   assert.equal(env.fetchCalls.length, 0);
   assert.equal(env.doc.getElementById('shell-update-title').textContent, '发现新版本 v0.2.2');
 });
+
+test('发布工作流：自动跟随上游 Release、版本 +1、发布说明仅「修复了一些问题」', () => {
+  const root = new URL('..', import.meta.url);
+  const releaseYml = readFileSync(new URL('.github/workflows/release.yml', root), 'utf8');
+  const syncYml = readFileSync(new URL('.github/workflows/upstream-sync.yml', root), 'utf8');
+
+  assert.match(syncYml, /cron:\s*'\*\/30 \* \* \* \*'/);
+  assert.match(syncYml, /twobirdsfly\/Hentai-Park/);
+  assert.match(syncYml, /Gitleonan\/video-downloader/);
+  assert.match(syncYml, /releases\?per_page=30/);
+  assert.match(syncYml, /sort -V \| tail -1/);
+  assert.match(syncYml, /git -C "\$sub" checkout --detach/);
+  assert.match(syncYml, /bash src\/scripts\/prepare-build\.sh/);
+  assert.match(syncYml, /node --test tests\/\*\.test\.mjs/);
+  assert.match(syncYml, /patch=\$\(\(10#\$patch \+ 1\)\)/);
+  assert.match(syncYml, /git push origin main/);
+  assert.match(syncYml, /git push origin "\$next"/);
+  assert.match(syncYml, /gh workflow run release\.yml[\s\S]*--ref "\$next"[\s\S]*-f "version=\$\{next#v\}" -f publish=true/);
+  assert.match(syncYml, /chore\/upstream-sync/);
+  assert.match(syncYml, /permissions:\s*\n\s+contents: write\s*\n\s+actions: write/);
+
+  assert.match(releaseYml, /publish:\s*\n\s+description:/);
+  assert.match(releaseYml, /INPUT_PUBLISH/);
+  assert.match(releaseYml, /if \[ "\$\{INPUT_PUBLISH:-false\}" = "true" \]; then\s*\n\s+publish=true/);
+  assert.match(releaseYml, /release-notes\.md <<'EOF'\s*\n\s+修复了一些问题。\s*\n\s+EOF/);
+  const notesStart = releaseYml.indexOf("release-notes.md <<'EOF'");
+  const notesEnd = releaseYml.indexOf('\n          EOF', notesStart);
+  assert.notEqual(notesStart, -1);
+  const notesBlock = releaseYml.slice(notesStart, notesEnd);
+  assert.equal(/hentai|twobirdsfly|mask|sha256|versionName/i.test(notesBlock), false, '发布说明不得包含敏感或多余信息');
+  assert.equal(/sha256|衍生自|twobirdsfly/i.test(releaseYml.slice(releaseYml.indexOf('创建 GitHub Release'), releaseYml.indexOf('创建 GitHub Release') + 1200)), false);
+});

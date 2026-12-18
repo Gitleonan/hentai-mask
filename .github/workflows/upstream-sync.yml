@@ -1,74 +1,142 @@
-name: 同步上游子模块
+name: 自动同步上游 Release 并发布
 
 on:
   schedule:
-    - cron: '17 3 * * 1'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: '即使上游没有新 Release 也执行一次版本 +1 并发布（用于验证流水线）'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
-  pull-requests: write
+  actions: write
 
 concurrency:
-  group: upstream-sync
+  group: upstream-release
   cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           submodules: recursive
+          fetch-depth: 0
 
-      - name: 更新子模块到上游默认分支最新提交
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: src/upstream/hentai-park/clients/web/.nvmrc
+
+      - name: 检测上游 Release 并更新子模块
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
-          git submodule update --init --remote -- src/upstream/hentai-park src/upstream/video-downloader
-          git submodule status --recursive
+          changed=0
+          sync_one() {
+            local sub="$1" repo="$2"
+            local tag current target ls commit
+            tag="$(gh api "repos/${repo}/releases?per_page=30" --jq '.[] | select(.draft == false) | .tag_name' | sort -V | tail -1)"
+            if [ -z "$tag" ]; then
+              echo "${repo}: 未找到 Release，跳过"
+              return 0
+            fi
+            current="$(git -C "$sub" rev-parse HEAD)"
+            ls="$(git ls-remote --tags "https://github.com/${repo}.git" "refs/tags/${tag}" "refs/tags/${tag}^{}")"
+            target="$(printf '%s\n' "$ls" | awk '$2 ~ /\^\{\}$/ {print $1}' | head -1)"
+            if [ -z "$target" ]; then
+              target="$(printf '%s\n' "$ls" | awk 'NR==1 {print $1}')"
+            fi
+            if [ -z "$target" ]; then
+              echo "${repo}: 无法解析 Release 标签 ${tag}" >&2
+              return 1
+            fi
+            if [ "$current" = "$target" ]; then
+              echo "${repo}: 已是最新 Release ${tag} (${target:0:7})"
+              return 0
+            fi
+            echo "${repo}: ${current:0:7} -> ${tag} (${target:0:7})"
+            git -C "$sub" fetch --depth 1 origin "refs/tags/${tag}"
+            commit="$(git -C "$sub" rev-parse 'FETCH_HEAD^{commit}')"
+            git -C "$sub" checkout --detach "$commit"
+            git add "$sub"
+            changed=1
+          }
+          sync_one src/upstream/hentai-park twobirdsfly/Hentai-Park
+          sync_one src/upstream/video-downloader Gitleonan/video-downloader
+          if [ "$changed" = "0" ] && [ "${FORCE:-false}" != "true" ]; then
+            echo "上游 Release 无变化，不发布。"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "release=true" >> "$GITHUB_OUTPUT"
 
-      - name: 提交并创建或更新 PR
+      - name: 准备构建树并运行自测
+        if: steps.upstream.outputs.release == 'true'
+        run: |
+          set -euo pipefail
+          bash src/scripts/prepare-build.sh
+          node --test tests/*.test.mjs
+
+      - name: 失败时为人工适配保留同步分支
+        if: failure() && steps.upstream.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          changed_paths="src/upstream/hentai-park src/upstream/video-downloader"
-          if git diff --quiet -- $changed_paths; then
-            echo "上游子模块无变化，跳过 PR。"
+          git add src/upstream/hentai-park src/upstream/video-downloader
+          if git diff --cached --quiet; then
+            echo "没有可提交的子模块变化，跳过保留分支。"
             exit 0
           fi
-          git diff --submodule=short -- $changed_paths > upstream-diff.txt
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B chore/upstream-sync
-          git add $changed_paths
-          git commit -m "chore: 同步上游子模块"
+          git commit -m "chore: 同步上游 Release（需人工适配）"
           git push --force origin chore/upstream-sync
-
           existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head chore/upstream-sync --state open --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
-            echo "已存在打开的 PR #$existing，分支已推送更新。"
+            echo "已存在打开的 PR #$existing，分支已更新。"
             exit 0
           fi
-
-          {
-            echo "## 上游子模块同步"
-            echo
-            echo "自动将两个上游子模块更新到各自远程默认分支的最新提交："
-            echo
-            echo '```diff'
-            cat upstream-diff.txt
-            echo '```'
-            echo
-            echo "### 合并前检查"
-            echo
-            echo '- 确认 `src/patches/` 中的补丁仍能应用到新版本（`bash src/scripts/prepare-build.sh` 在补丁失效时会非零退出）。'
-            echo '- 通过 `release.yml` 的 workflow_dispatch 手动触发一次构建验证。'
-            echo '- 上游接口或行为变化时，同步更新 `tests/` 中的结构断言。'
-          } > pr-body.md
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head chore/upstream-sync \
-            --title "chore: 同步上游子模块" --body-file pr-body.md
+            --title "chore: 同步上游 Release（需人工适配）" \
+            --body "自动同步上游 Release 后，准备构建树或自测失败。请按 release.yml 与 docs/RELEASE.md 修复补丁或断言后合并。"
+
+      - name: 递增版本、打标签并触发发布
+        if: success() && steps.upstream.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --tags origin
+          latest="$(git tag --list 'v*' --sort=-v:refname | head -1)"
+          if [ -z "$latest" ]; then latest="v0.0.0"; fi
+          IFS=. read -r major minor patch <<< "${latest#v}"
+          patch=$((10#$patch + 1))
+          if [ "$patch" -gt 99 ]; then patch=0; minor=$((10#$minor + 1)); fi
+          if [ "$minor" -gt 99 ]; then minor=0; major=$((10#$major + 1)); fi
+          next="v${major}.${minor}.${patch}"
+          echo "发布版本：${next}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: 自动同步上游 Release 并发布 ${next}"
+          else
+            git commit --allow-empty -m "chore: 发布 ${next}"
+          fi
+          git tag -a "$next" -m "Video Downloader ${next#v}"
+          git push origin main
+          git push origin "$next"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$next" \
+            -f "version=${next#v}" -f publish=true

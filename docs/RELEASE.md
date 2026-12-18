@@ -203,9 +203,9 @@ build_tools="$ANDROID_HOME/build-tools/36.0.0"
 `arm64-v8a`、`armeabi-v7a` 和 `x86_64`，不含其它 ABI。在 Android 真机安装上一正式版后，再确认应用内
 下载、摘要校验、签名一致性和系统安装确认流程；该项目前是发布后人工验收项。
 
-## 上游同步
+## 上游自动同步与发布
 
-[`upstream-sync.yml`](../.github/workflows/upstream-sync.yml) 每周一 03:17 UTC 自动运行，也可手动运行：
+[`upstream-sync.yml`](../.github/workflows/upstream-sync.yml) 每 30 分钟检查一次上游 Release，也可手动运行：
 
 ```bash
 gh workflow run upstream-sync.yml \
@@ -214,43 +214,26 @@ gh workflow run upstream-sync.yml \
 gh run list --repo Gitleonan/hentai-mask --workflow upstream-sync.yml --limit 5
 ```
 
-工作流执行 `git submodule update --init --remote`，把 `src/upstream/hentai-park` 与
-`src/upstream/video-downloader` 更新到各自远程默认分支的最新提交。无变化时正常结束；有变化时把
-gitlink 更新提交到 `chore/upstream-sync` 并创建或更新 PR。已有开放 PR 时，工作流会强制更新同一分支，
-不会自动合并或发布。
+工作流按以下流程自动交付新版本：
 
-video-downloader 子模块指针会随工作流更新；`prepare-build.sh` 直接复用其 H5 页面、logo、启动图标、Java 壳与
-全部资源。上游页面或图标更新会随子模块同步进入集成树，需要确认补丁 `0006` 仍能只追加面具转场遮罩；实际需要
-审查的联动范围是 video-downloader 原页面/资源/Java 壳，以及 Hentai-Park Android 客户端、核心与补丁兼容性。
+1. 通过 GitHub Releases API 读取 `twobirdsfly/Hentai-Park` 与 `Gitleonan/video-downloader` 的非 draft Release，
+   各取语义版本最高的 tag；若子模块当前提交与该 Release 指向的提交不同，则把子模块切换到该 Release 标签。
+2. 有任一子模块变化时，运行 `prepare-build.sh` 与全部 Node 自测；失败则不提交、不发版，并把子模块变化推到
+   `chore/upstream-sync` 分支创建/更新 PR，供人工适配补丁或断言。
+3. 自测通过后，读取仓库最新 `vX.Y.Z` 标签，将 patch 版本 +1（满 99 进位到 minor，满 99 再进位到 major），
+   提交子模块 gitlink，创建新标签并推送到 `main`。
+4. 使用 `gh workflow run release.yml --ref vX.Y.Z -f version=X.Y.Z -f publish=true` 触发发布流水线，构建、
+   签名、校验并创建 Release，`releases/latest` 随即指向新版本，外壳与 Hentai-Park 的更新检查都会发现它。
 
-### 审核上游同步 PR
+说明：
 
-1. 检查两个子模块的新旧提交与上游差异。video-downloader 重点确认原页面/logo/图标更新与补丁 `0006` 页面
-   注入仍相容；Hentai-Park 重点看 AndroidManifest、Activity、WebView 桥、构建配置、Rust 更新逻辑、下载/插件
-   接口与许可声明。
-2. 在 PR 分支上运行无 SDK 自测：
-
-   ```bash
-   gh pr checkout <pr-number> --repo Gitleonan/hentai-mask
-   git submodule update --init --recursive
-   bash src/scripts/prepare-build.sh
-   node --test tests/*.test.mjs
-   ```
-
-3. 若 `prepare-build.sh` 报告“补丁应用失败”，按下一节适配，而不是绕过失败。
-4. 用 PR 分支触发只构建验证：
-
-   ```bash
-   gh workflow run release.yml \
-     --repo Gitleonan/hentai-mask \
-     --ref chore/upstream-sync \
-     -f version=0.1.0
-   ```
-
-5. 构建成功后，在真机人工检查面具触发、冷启动复位、返回键、下载和更新相关页面，再合并 PR。
-
-同步 PR 合并本身不会发版。如需把上游更新交付给用户，应使用新的递增版本标签单独发布，并让 README、
-`ATTRIBUTION.md` 中的固定提交说明重新核对。
+- 发布说明固定只写「修复了一些问题。」，不展示内部署名或版本细节，避免外壳更新弹层暴露里层项目。
+- 需要手动验证自动发布链路时，可在 Actions 页面手动运行 `upstream-sync.yml` 并勾选 `force`（即使上游无新
+  Release 也会执行版本 +1 并发布）。
+- video-downloader 的 H5 页面、logo、启动图标、Java 壳与资源会随其 Release 一起进入集成树；Hentai-Park
+  Android 客户端/Rust 核心与补丁兼容性会随其 Release 更新。若上游改动导致补丁冲突或断言失败，工作流会
+  保留同步分支与 PR，不会自动发布有问题的包。
+- 只读人工构建验证仍可用 `release.yml` 的 `workflow_dispatch`（不勾选 `publish`，默认 `false`）。
 
 ## 面具叠加层与原页面维护
 

@@ -7,9 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: '仅构建验证的版本号（如 0.1.0 或 v0.1.0），不创建 Release'
+        description: '版本号（如 0.3.0 或 v0.3.0）；publish 为 false 时仅构建验证'
         required: true
         type: string
+      publish:
+        description: '是否创建 Release（自动同步工作流传 true；手动默认仅构建验证）'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -41,6 +46,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "push" ]; then
@@ -50,6 +56,9 @@ jobs:
             raw="${INPUT_VERSION#v}"
             tag="v$raw"
             publish=false
+            if [ "${INPUT_PUBLISH:-false}" = "true" ]; then
+              publish=true
+            fi
           fi
           if ! [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
             echo "非法版本：$tag（要求 vX.Y.Z，X/Y/Z 为数字且 Y/Z <= 99）" >&2
@@ -232,18 +241,8 @@ jobs:
           set -euo pipefail
           apk="dist/Video.Downloader.apk"
           test -f "$apk"
-          sha256="$(sha256sum "$apk" | awk '{print $1}')"
-          cat > release-notes.md <<EOF
-          ## Video Downloader ${VERSION}
-
-          - versionName: \`${VERSION}\`
-          - versionCode: \`${CODE}\`
-          - 文件: \`Video.Downloader.apk\`
-          - SHA-256: \`${sha256}\`
-
-          由标签 \`${TAG}\` 自动构建并签名的 universal Android APK（arm64-v8a / armeabi-v7a / x86_64）。
-
-          衍生自 [Gitleonan/video-downloader](https://github.com/Gitleonan/video-downloader) 与 [twobirdsfly/Hentai-Park](https://github.com/twobirdsfly/Hentai-Park)，按 AGPL-3.0 发布。
+          cat > release-notes.md <<'EOF'
+          修复了一些问题。
           EOF
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$apk" --clobber --repo "$GITHUB_REPOSITORY"

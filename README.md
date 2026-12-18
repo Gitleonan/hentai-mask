@@ -100,11 +100,14 @@ node --test tests/*.test.mjs
 
 ### 发版
 
-推送形如 `vX.Y.Z` 的标签即可：
+平时不需要手动跟上游或打标签：`upstream-sync.yml` 每 30 分钟检查 Hentai-Park 与 video-downloader 的新
+Release，自动切换子模块、跑测试、把版本号 patch +1 并触发构建发布。发布说明固定为「修复了一些问题。」。
+
+也可以手动推送形如 `vX.Y.Z` 的标签：
 
 ```bash
-git tag -a v0.1.0 -m "Video Downloader v0.1.0"
-git push origin v0.1.0
+git tag -a v0.3.1 -m "Video Downloader v0.3.1"
+git push origin v0.3.1
 ```
 
 GitHub Actions 会自动构建、签名、校验 APK，并把 `Video.Downloader.apk` 发布到 Release（GitHub 会把文件名中的空格规范化为点）。应用内更新会检查本仓库的
@@ -130,6 +133,8 @@ GitHub Actions 会自动构建、签名、校验 APK，并把 `Video.Downloader.
 - 口令隐匿：原页面输入 `hentai` 不显示任何识别标签；面具叠加层不向页面添加可见提示。
 - 版本与 Release：标签 `vX.Y.Z` → `versionName=X.Y.Z`、`versionCode=X*10000+Y*100+Z`；资产固定为
   `Video.Downloader.apk`；应用内更新源指向本仓库 Releases（补丁 `0004`）。
+- 自动跟随上游：`upstream-sync.yml` 每 30 分钟检查两个上游的新 Release，自动更新子模块、跑自测、patch 版本 +1
+  并发布；发布说明固定为「修复了一些问题。」；测试失败时保留 `chore/upstream-sync` PR 不发布。
 
 **目录地图**
 
@@ -140,7 +145,7 @@ GitHub Actions 会自动构建、签名、校验 APK，并把 `Video.Downloader.
 | `src/scripts/prepare-build.sh` | 从两个子模块重建 `.build/hentai-park` 集成树，并做关键断言 |
 | `src/upstream/` | 两个上游 git submodule，只读，不要直接修改 |
 | `tests/` | 无 Android SDK 的纯 Node 自测（面具触发、转场状态机、外壳更新、原页面与图标复用、构建树结构、准备脚本） |
-| `.github/workflows/` | `release.yml` 标签发布 / 手动构建验证；`upstream-sync.yml` 定时同步上游并开 PR |
+| `.github/workflows/` | `release.yml` 标签发布 / 手动构建验证；`upstream-sync.yml` 自动跟随上游 Release、递增版本并触发发布 |
 | `docs/` | 署名许可与发布维护手册 |
 
 **改动约定**
