@@ -1,8 +1,9 @@
 --- a/clients/android/app/build.gradle.kts
 +++ b/clients/android/app/build.gradle.kts
-@@ -1,4 +1,3 @@
+@@ -1,4 +1,4 @@
 -import com.android.build.api.variant.FilterConfiguration
  import java.util.Properties
++import java.io.File
  import java.net.URI
  import java.security.MessageDigest
 @@ -9,15 +8,14 @@
@@ -47,7 +48,7 @@
 -    }
      if (signingFile.isFile) {
          val keys = Properties().apply { signingFile.inputStream().use(::load) }
-+        val configuredStore = java.io.File(keys.getProperty("storeFile"))
++        val configuredStore = File(keys.getProperty("storeFile"))
 +        val keyStore = if (configuredStore.isAbsolute) configuredStore
 +            else signingFile.parentFile.resolve("app").resolve(configuredStore)
          val official = signingConfigs.create("official") {
