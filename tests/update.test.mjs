@@ -78,16 +78,17 @@ function findById(node, id) {
 
 function releasePayload(overrides = {}) {
   const tag = overrides.tag || 'v0.2.2';
+  const name = `Video.Downloader-${tag}.apk`;
   return Object.assign({
     tag_name: tag,
     draft: false,
     prerelease: false,
     body: '## 更新\n- 修复问题\n- 提升稳定性\n衍生自 [twobirdsfly/Hentai-Park](https://github.com/twobirdsfly/Hentai-Park)',
     assets: [{
-      name: 'Video.Downloader.apk',
+      name,
       size: 12345678,
       digest: `sha256:${SHA}`,
-      browser_download_url: `https://github.com/Gitleonan/hentai-mask/releases/download/${tag}/Video.Downloader.apk`,
+      browser_download_url: `https://github.com/Gitleonan/hentai-mask/releases/download/${tag}/${name}`,
     }],
   }, overrides.fields || {});
 }
@@ -172,14 +173,15 @@ test('shell-update.js 语法可解析并暴露版本解析工具', () => {
   assert.equal(api.compareVersions('0.10.0', '0.9.9'), 1);
 });
 
-test('parseRelease 只接受带 Video.Downloader.apk 与有效 SHA-256 的正式版', () => {
+test('parseRelease 只接受带版本号的 Video.Downloader-vX.Y.Z.apk 与有效 SHA-256 的正式版', () => {
   const env = createEnv();
   const api = env.api;
   const info = api.parseRelease(releasePayload());
   assert.equal(info.version, '0.2.2');
   assert.equal(info.sha256, SHA);
   assert.equal(info.size, 12345678);
-  assert.match(info.url, /releases\/download\/v0\.2\.2\/Video\.Downloader\.apk$/);
+  assert.equal(info.name, 'Video.Downloader-v0.2.2.apk');
+  assert.match(info.url, /releases\/download\/v0\.2\.2\/Video\.Downloader-v0\.2\.2\.apk$/);
   assert.match(info.notes, /修复问题/);
 
   assert.equal(api.parseRelease(releasePayload({ fields: { draft: true } })), null);
@@ -189,8 +191,14 @@ test('parseRelease 只接受带 Video.Downloader.apk 与有效 SHA-256 的正式
   const wrongName = releasePayload();
   wrongName.assets[0].name = 'other.apk';
   assert.equal(api.parseRelease(wrongName), null);
+  const wrongVersionName = releasePayload();
+  wrongVersionName.assets[0].name = 'Video.Downloader-v0.2.1.apk';
+  assert.equal(api.parseRelease(wrongVersionName), null);
+  const legacyName = releasePayload();
+  legacyName.assets[0].name = 'Video.Downloader.apk';
+  assert.equal(api.parseRelease(legacyName), null);
   const wrongUrl = releasePayload();
-  wrongUrl.assets[0].browser_download_url = 'https://example.com/Video.Downloader.apk';
+  wrongUrl.assets[0].browser_download_url = 'https://example.com/Video.Downloader-v0.2.2.apk';
   assert.equal(api.parseRelease(wrongUrl), null);
   const badDigest = releasePayload();
   badDigest.assets[0].digest = 'sha256:abc';
@@ -237,7 +245,7 @@ test('启动后自动检查：发现新版打开弹层，下载调用原生桥�
   env.doc.getElementById('shell-update-install').dispatch('click');
   assert.equal(env.downloads.length, 1);
   assert.deepEqual(env.downloads[0], {
-    url: 'https://github.com/Gitleonan/hentai-mask/releases/download/v0.2.2/Video.Downloader.apk',
+    url: 'https://github.com/Gitleonan/hentai-mask/releases/download/v0.2.2/Video.Downloader-v0.2.2.apk',
     sha256: SHA,
     size: 12345678,
     version: '0.2.2',
@@ -320,7 +328,7 @@ test('手动检查：已是最新、失败提示与 304 缓存复用', async () 
 test('自动检查在 6 小时内复用本地缓存，不再请求接口', async () => {
   const cachedRelease = {
     tag: 'v0.2.2', version: '0.2.2',
-    url: 'https://github.com/Gitleonan/hentai-mask/releases/download/v0.2.2/Video.Downloader.apk',
+    url: 'https://github.com/Gitleonan/hentai-mask/releases/download/v0.2.2/Video.Downloader-v0.2.2.apk',
     sha256: SHA, size: 12345678, notes: 'notes',
   };
   const storage = new Map([
@@ -358,10 +366,17 @@ test('发布工作流：自动跟随上游 Release、版本 +1、发布说明仅
   assert.match(releaseYml, /INPUT_PUBLISH/);
   assert.match(releaseYml, /if \[ "\$\{INPUT_PUBLISH:-false\}" = "true" \]; then\s*\n\s+publish=true/);
   assert.match(releaseYml, /release-notes\.md <<'EOF'\s*\n\s+修复了一些问题。\s*\n\s+EOF/);
+  assert.match(releaseYml, /apk="dist\/Video\.Downloader-v\$\{VERSION\}\.apk"/);
+  assert.match(releaseYml, /path: dist\/Video\.Downloader-v\*\.apk/);
+  assert.doesNotMatch(releaseYml, /dist\/Video\.Downloader\.apk/);
+  assert.doesNotMatch(releaseYml, /Video\.Downloader\.apk/);
   const notesStart = releaseYml.indexOf("release-notes.md <<'EOF'");
   const notesEnd = releaseYml.indexOf('\n          EOF', notesStart);
   assert.notEqual(notesStart, -1);
   const notesBlock = releaseYml.slice(notesStart, notesEnd);
   assert.equal(/hentai|twobirdsfly|mask|sha256|versionName/i.test(notesBlock), false, '发布说明不得包含敏感或多余信息');
+  const notesText = releaseYml.match(/release-notes\.md <<'EOF'\n\s+([^\n]+)\n\s+EOF/)?.[1]?.trim();
+  assert.equal(notesText, '修复了一些问题。', '发布说明必须是纯文本，不含 Markdown 标记');
+  assert.doesNotMatch(notesText || '', /[#*_`\[\]<>-]/, '发布说明不得使用 Markdown 格式');
   assert.equal(/sha256|衍生自|twobirdsfly/i.test(releaseYml.slice(releaseYml.indexOf('创建 GitHub Release'), releaseYml.indexOf('创建 GitHub Release') + 1200)), false);
 });

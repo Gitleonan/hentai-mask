@@ -5,7 +5,6 @@
 
   var API_URL = 'https://api.github.com/repos/Gitleonan/hentai-mask/releases/latest';
   var RELEASE_BASE = 'https://github.com/Gitleonan/hentai-mask/releases/download/';
-  var APK_NAME = 'Video.Downloader.apk';
   var IGNORE_KEY = 'vdl_ignored_update_v1';
   var CACHE_KEY = 'vdl_update_cache_v1';
   var LAST_CHECK_KEY = 'vdl_update_checked_at_v1';
@@ -73,19 +72,23 @@
     var codeMatch = /\((\d+)\)/.exec(raw);
     return { version: m[1], code: codeMatch ? Number(codeMatch[1]) : 0, raw: raw.trim() };
   }
+  function apkName(version) {
+    return 'Video.Downloader-v' + version + '.apk';
+  }
   function parseRelease(payload) {
     if (!payload || typeof payload !== 'object') return null;
     if (payload.draft || payload.prerelease) return null;
     var tag = typeof payload.tag_name === 'string' ? payload.tag_name.trim() : '';
     if (!/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(tag)) return null;
     var version = tag.slice(1);
+    var name = apkName(version);
     var assets = Array.isArray(payload.assets) ? payload.assets : [];
     var asset = null;
     for (var i = 0; i < assets.length; i += 1) {
-      if (assets[i] && assets[i].name === APK_NAME) { asset = assets[i]; break; }
+      if (assets[i] && assets[i].name === name) { asset = assets[i]; break; }
     }
     if (!asset) return null;
-    var expectedUrl = RELEASE_BASE + tag + '/' + APK_NAME;
+    var expectedUrl = RELEASE_BASE + tag + '/' + name;
     if (asset.browser_download_url !== expectedUrl) return null;
     var digest = typeof asset.digest === 'string' ? asset.digest : '';
     if (!/^sha256:[0-9a-fA-F]{64}$/.test(digest)) return null;
@@ -94,6 +97,7 @@
     return {
       tag: tag,
       version: version,
+      name: name,
       url: expectedUrl,
       sha256: digest.slice(7).toLowerCase(),
       size: size,
@@ -428,6 +432,7 @@
   if (root) {
     root.__shellUpdate = {
       parseSemver: parseSemver,
+      apkName: apkName,
       compareVersions: compareVersions,
       parseRelease: parseRelease,
       check: check,

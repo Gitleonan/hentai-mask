@@ -184,7 +184,7 @@ test('构建树保留原 Video Downloader 页面，仅叠加面具转场层', ()
   assert.match(maskJs, /MaskTransition/);
   const updateJs = read('clients/android/app/src/main/assets/js/shell-update.js');
   assert.match(updateJs, /downloadUpdate/);
-  assert.match(updateJs, /Video\.Downloader\.apk/);
+  assert.match(updateJs, /Video\.Downloader-v/);
   assert.match(updateJs, /__shellUpdateProgress/);
   const transitionJs = read('clients/android/app/src/main/assets/js/transition.js');
   assert.match(transitionJs, /MaskTransition/);
@@ -219,7 +219,7 @@ test('壳 MainActivity 保留原始硬性约束并接入 openHentai 原生桥', 
   assert.ok(downloadUpdate, '缺少 downloadUpdate 原生桥');
   assert.match(downloadUpdate[0], /"appassets\.androidplatform\.net"\.equals\(currentPageHost\)/);
   assert.match(downloadUpdate[0], /https:\/\/github\.com\/Gitleonan\/hentai-mask\/releases\/download\/v/);
-  assert.match(downloadUpdate[0], /Video\.Downloader\.apk/);
+  assert.match(downloadUpdate[0], /Video\.Downloader-v/);
   for (const marker of [
     'performUpdate(', 'sha256File(', 'verifyUpdateApk(', 'getPackageArchiveInfo(',
     'canRequestPackageInstalls()', 'ACTION_MANAGE_UNKNOWN_APP_SOURCES', 'MessageDigest',
@@ -288,7 +288,7 @@ test('Gradle 配置：applicationId、版本属性、universal APK、签名与 a
   assert.match(gradle, /jniLibs\.directories\.add\(/);
 });
 
-test('自动更新指向 hentai-mask，接受并校验 Video.Downloader.apk', () => {
+test('自动更新指向 hentai-mask，接受并校验带版本号的 Video.Downloader-vX.Y.Z.apk', () => {
   const ffi = read('native/park-ffi/src/source_service/updates.rs');
   assert.match(ffi, /const LATEST: &str = "https:\/\/api\.github\.com\/repos\/Gitleonan\/hentai-mask\/releases\/latest";/);
   assert.doesNotMatch(ffi, /twobirdsfly/);
@@ -298,16 +298,18 @@ test('自动更新指向 hentai-mask，接受并校验 Video.Downloader.apk', ()
 
   const domain = read('native/park-domain/src/updates.rs');
   assert.match(domain, /const GITHUB: &str = "https:\/\/github\.com\/Gitleonan\/hentai-mask\/releases";/);
-  assert.match(domain, /const APK_NAME: &str = "Video\.Downloader\.apk";/);
+  assert.match(domain, /const APK_NAME_PREFIX: &str = "Video\.Downloader-v";/);
+  assert.doesNotMatch(domain, /Video\.Downloader\.apk/);
   assert.doesNotMatch(domain, /twobirdsfly/);
   assert.doesNotMatch(domain, /HentaiPark-\{version\}/);
-  assert.match(domain, /if name != APK_NAME\s*\{\s*return None;/);
-  assert.match(domain, /format!\("\{GITHUB\}\/download\/\{tag\}\/\{APK_NAME\}"\)/);
+  assert.match(domain, /fn parse\(row: &Value, tag: &str, version: &str\) -> Option<Self>/);
+  assert.match(domain, /if name != format!\("\{APK_NAME_PREFIX\}\{version\}\.apk"\)\s*\{\s*return None;/);
+  assert.match(domain, /let url = format!\("\{GITHUB\}\/download\/\{tag\}\/\{name\}"\);/);
   assert.match(domain, /row\["browser_download_url"\] != url/);
   assert.match(domain, /strip_prefix\("sha256:"\)/);
   assert.match(domain, /sha256\.len\(\) != 64/);
   assert.match(domain, /\(1\.\.=2_147_483_648\)\.contains\(v\)/);
-  assert.match(domain, /pub fn apk\(&self, _abis: &\[String\]\) -> Option<&Apk>\s*\{\s*self\.assets\.iter\(\)\.find\(\|a\| a\.name == APK_NAME\)/);
+  assert.match(domain, /pub fn apk\(&self, _abis: &\[String\]\) -> Option<&Apk>\s*\{\s*self\.assets\.first\(\)/);
   // semver 与递增版本校验仍在原有解析与安装模块中。
   assert.match(domain, /Version::parse\(current\)/);
   assert.match(domain, /version == current/);
@@ -329,6 +331,18 @@ test('Hentai-Park 内部品牌与更新/安装校验逻辑保持原样', () => {
   }
   assert.equal(existsSync(join(BUILD, 'LICENSE')), true);
   assert.equal(statSync(join(BUILD, 'docs/licenses')).isDirectory(), true);
+});
+
+test('Hentai-Park 展示站点选择使用底部弹层抽屉，与原版选择弹层一致', () => {
+  const rel = 'clients/android/app/src/main/kotlin/com/hentaipark/hentai_park/HomeShelves.kt';
+  const source = read(rel);
+  const block = kotlinBlock(source, 'private fun FeaturedSite(');
+  assert.match(block, /ModalBottomSheet\(/);
+  assert.match(block, /rememberModalBottomSheetState\(skipPartiallyExpanded=true\)/);
+  assert.match(block, /R\.drawable\.check_action/);
+  assert.doesNotMatch(block, /AlertDialog\(/);
+  assert.doesNotMatch(block, /RadioButton\(/);
+  assert.match(source, /import androidx\.compose\.foundation\.selection\.selectable/);
 });
 
 test('插件兼容性对比内嵌 Hentai-Park 真实版本，避免被外壳发布版本号误拒', () => {

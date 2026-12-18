@@ -97,6 +97,7 @@ fi
 assert_grep "$MAIN_ACTIVITY" 'public void openHentai()'
 assert_grep "$MAIN_ACTIVITY" 'public void hideKeyboard()'
 assert_grep "$MAIN_ACTIVITY" 'public void downloadUpdate('
+assert_grep "$MAIN_ACTIVITY" 'Video.Downloader-v'
 assert_grep "$MAIN_ACTIVITY" 'com.hentaipark.hentai_park.MainActivity'
 assert_grep "$MAIN_ACTIVITY" 'window.__maskReturn'
 assert_grep "$GRADLE_FILE" 'applicationId = "com.galaxy.downloader"'
@@ -105,7 +106,7 @@ if grep -Fq 'if (abis.size == 1)' "$GRADLE_FILE"; then
   fail "打包 ABI 必须无条件限制到 abis，不能依赖默认三目标之外的依赖自身 ABI 库"
 fi
 assert_grep "$BUILD/native/park-ffi/src/source_service/updates.rs" 'https://api.github.com/repos/Gitleonan/hentai-mask/releases/latest'
-assert_grep "$BUILD/native/park-domain/src/updates.rs" 'Video.Downloader.apk'
+assert_grep "$BUILD/native/park-domain/src/updates.rs" 'Video.Downloader-v'
 
 log "校验原 Video Downloader 页面与资源未被替换"
 for rel in index.html css/style.css js/app.js js/download.js js/shared.js img/logo.png; do

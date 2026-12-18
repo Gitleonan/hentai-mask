@@ -162,7 +162,7 @@ jobs:
             exit 1
           fi
           mkdir -p dist
-          apk="dist/Video.Downloader.apk"
+          apk="dist/Video.Downloader-v${VERSION}.apk"
           cp "$src_apk" "$apk"
 
           build_tools="$ANDROID_HOME/build-tools/36.0.0"
@@ -206,7 +206,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: video-downloader-apk
-          path: dist/Video.Downloader.apk
+          path: dist/Video.Downloader-v*.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -239,7 +239,7 @@ jobs:
           CODE: ${{ needs.build.outputs.code }}
         run: |
           set -euo pipefail
-          apk="dist/Video.Downloader.apk"
+          apk="dist/Video.Downloader-v${VERSION}.apk"
           test -f "$apk"
           cat > release-notes.md <<'EOF'
           修复了一些问题。

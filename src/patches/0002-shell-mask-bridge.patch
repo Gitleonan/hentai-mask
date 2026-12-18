@@ -131,7 +131,7 @@
 +                    || !sha256.matches("[0-9a-fA-F]{64}")
 +                    || size <= 0 || size > 700L * 1024L * 1024L
 +                    || !url.equals("https://github.com/Gitleonan/hentai-mask/releases/download/v"
-+                            + version + "/Video.Downloader.apk")) {
++                            + version + "/Video.Downloader-v" + version + ".apk")) {
 +                emitPhase("error", "更新信息无效");
 +                return;
 +            }

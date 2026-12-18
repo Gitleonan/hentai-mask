@@ -109,7 +109,7 @@ test('mask.js：捕获口令、先收键盘再启动转场、异常兜底', () =
 
 test('外壳检查更新：Release 校验、原生下载桥与自动检查，且不暴露面具', () => {
   assert.match(UPDATE_JS, /api\.github\.com\/repos\/Gitleonan\/hentai-mask\/releases\/latest/);
-  assert.match(UPDATE_JS, /Video\.Downloader\.apk/);
+  assert.match(UPDATE_JS, /Video\.Downloader-v/);
   assert.match(UPDATE_JS, /sha256:/);
   assert.match(UPDATE_JS, /downloadUpdate/);
   assert.match(UPDATE_JS, /__shellUpdateProgress/);

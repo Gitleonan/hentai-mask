@@ -17,7 +17,7 @@
 
 -const GITHUB: &str = "https://github.com/twobirdsfly/Hentai-Park/releases";
 +const GITHUB: &str = "https://github.com/Gitleonan/hentai-mask/releases";
-+const APK_NAME: &str = "Video.Downloader.apk";
++const APK_NAME_PREFIX: &str = "Video.Downloader-v";
  #[derive(Debug)]
  pub struct InvalidRelease;
  #[derive(Clone)]
@@ -36,16 +36,16 @@
 -                    .find(|a| a.name.ends_with(&format!("-{abi}.apk")))
 -            })
 +    pub fn apk(&self, _abis: &[String]) -> Option<&Apk> {
-+        self.assets.iter().find(|a| a.name == APK_NAME)
++        self.assets.first()
      }
      pub fn localized_notes(&self, chinese: bool) -> String {
          let text = self.notes.replace("\r\n", "\n");
-@@ -94,20 +87,13 @@
+@@ -94,20 +87,12 @@
      }
  }
  impl Apk {
 -    fn parse(row: &Value, tag: &str, version: &str) -> Option<Self> {
-+    fn parse(row: &Value, tag: &str, _version: &str) -> Option<Self> {
++    fn parse(row: &Value, tag: &str, version: &str) -> Option<Self> {
          let name = row["name"].as_str()?;
 -        let tail = name.strip_prefix(&format!("HentaiPark-{version}-"))?;
 -        let (build, abi) = tail.split_once("-android-")?;
@@ -56,12 +56,11 @@
 -                "arm64-v8a.apk" | "armeabi-v7a.apk" | "x86_64.apk" | "universal.apk"
 -            )
 -        {
-+        if name != APK_NAME {
++        if name != format!("{APK_NAME_PREFIX}{version}.apk") {
              return None;
          }
 -        let url = format!("{GITHUB}/download/{tag}/{name}");
-+        // GitHub Release 会把资产名中的空格规范化为点，此处与发布资产名保持一致。
-+        let url = format!("{GITHUB}/download/{tag}/{APK_NAME}");
++        let url = format!("{GITHUB}/download/{tag}/{name}");
          let size = row["size"]
              .as_u64()
              .filter(|v| (1..=2_147_483_648).contains(v))?;

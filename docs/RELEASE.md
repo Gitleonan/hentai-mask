@@ -8,7 +8,7 @@
 - 仓库：`Gitleonan/hentai-mask`
 - 包名：`com.galaxy.downloader`
 - 桌面标签：`Video Downloader`
-- Release 资产：`Video.Downloader.apk`（GitHub Release 会把文件名中的空格规范化为点，应用内更新按这个名称匹配）
+- Release 资产：`Video.Downloader-vX.Y.Z.apk`（带版本号；应用内更新按当前 Release 版本匹配这个名称）
 - 标签：`vX.Y.Z`，`Y`、`Z` 为 `0`–`99`，不能有前导零
 - `versionName`：`X.Y.Z`
 - `versionCode`：`X * 10000 + Y * 100 + Z`
@@ -165,7 +165,7 @@ git push origin v0.1.0
 1. `build` 校验标签，安装固定版本的 Node、Java、Gradle、Rust 目标和 Android SDK。
 2. 运行 `prepare-build.sh` 与 `node --test tests/*.test.mjs`，再用四个 Secrets 生成临时签名配置。
 3. 安装 Web 依赖并执行 Android `:app:assembleRelease`。
-4. 把 APK 复制为 `dist/Video.Downloader.apk`，运行 `apksigner` 与 badging 校验，上传 7 天有效的构建工件。
+4. 把 APK 复制为 `dist/Video.Downloader-v${VERSION}.apk`，运行 `apksigner` 与 badging 校验，上传 7 天有效的构建工件。
 5. 无条件清理签名材料和 `key.properties`。
 6. 仅在标签事件运行 `publish`：用独立、无 Secrets 的 `contents: write` 任务创建或更新 GitHub Release 并上传唯一 APK 资产。
 
@@ -183,20 +183,20 @@ gh release view v0.1.0 \
 curl -fsSL https://api.github.com/repos/Gitleonan/hentai-mask/releases/latest
 ```
 
-响应中应包含正式标签与名为 `Video.Downloader.apk` 的资产。再下载一次做独立校验：
+响应中应包含正式标签与名为 `Video.Downloader-vX.Y.Z.apk` 的资产。再下载一次做独立校验：
 
 ```bash
 release_dir="$(mktemp -d)"
 gh release download v0.1.0 \
   --repo Gitleonan/hentai-mask \
-  --pattern "Video.Downloader.apk" \
+  --pattern "Video.Downloader-v*.apk" \
   --dir "$release_dir"
 
 build_tools="$ANDROID_HOME/build-tools/36.0.0"
 "$build_tools/apksigner" verify --verbose --print-certs \
-  "$release_dir/Video.Downloader.apk"
+  "$release_dir/Video.Downloader-v${VERSION}.apk"
 "$build_tools/aapt" dump badging \
-  "$release_dir/Video.Downloader.apk" | sed -n '1,20p'
+  "$release_dir/Video.Downloader-v${VERSION}.apk" | sed -n '1,20p'
 ```
 
 预期标签为 `Video Downloader`，包名为 `com.galaxy.downloader`，版本与标签一致，`native-code` 恰好列出
@@ -257,7 +257,7 @@ gh run list --repo Gitleonan/hentai-mask --workflow upstream-sync.yml --limit 5
 - 原页面、logo 与启动图标继续来自 video-downloader 子模块；Hentai-Park 通知图标 `drawable/ic_launcher_fg` 不被覆盖。
 - 转场画布尺寸使用 CSS `100%` 跟随全屏容器并在窗口 `resize` 时重新测量，不得写死键盘弹出时的半屏高度。
 
-`src/shell/assets/js/shell-update.js` 负责“我的”页检查更新入口与弹层：只读取本仓库公开 Release，校验 `Video.Downloader.apk` 的名称、SHA-256 与大小后调用 `AppBridge.downloadUpdate()`；原生侧再次校验 URL、大小、摘要、包名、versionName/versionCode 与签名，任一不符即拒绝安装。Hentai-Park 的软件更新使用它自己的 Rust 更新链与 `AppInstaller`，两边最终升级的是同一个合并 APK，无法分别安装两个上游 APK。
+`src/shell/assets/js/shell-update.js` 负责“我的”页检查更新入口与弹层：只读取本仓库公开 Release，校验 `Video.Downloader-vX.Y.Z.apk` 的版本化文件名、SHA-256 与大小后调用 `AppBridge.downloadUpdate()`；原生侧再次校验 URL、大小、摘要、包名、versionName/versionCode 与签名，任一不符即拒绝安装。Hentai-Park 的软件更新使用它自己的 Rust 更新链与 `AppInstaller`，两边最终升级的是同一个合并 APK，无法分别安装两个上游 APK。
 
 ## 补丁冲突与适配
 
@@ -285,11 +285,12 @@ gh run list --repo Gitleonan/hentai-mask --workflow upstream-sync.yml --limit 5
   `${applicationId}.updates;${applicationId}.files`，另保留 `${applicationId}.exports`，不得退回复合
   authority 使用的逗号写法。
 - ABI 必须无条件用 `ndk { abiFilters += abis }` 限制到三目标；发布校验要求 APK 的 native ABI 集合精确相等。
-- 更新检查仍指向本仓库公开 Releases，只接受 `Video.Downloader.apk`，并保留 semver、摘要、versionCode 与签名一致性校验。
+- 更新检查仍指向本仓库公开 Releases，只接受与 Release 版本匹配的 `Video.Downloader-vX.Y.Z.apk`，并保留 semver、摘要、versionCode 与签名一致性校验。
 - 原页面、logo 与启动图标必须继续来自 video-downloader 子模块，补丁 `0006` 只做转场叠加层注入。
 - 页面不得出现暴露口令的可见标签；转场前必须收起键盘并覆盖全屏。
 - 外壳更新与 Hentai-Park 更新必须继续指向本仓库 Release，且保留摘要、版本、包名与签名校验。
 - Hentai-Park 内部界面品牌不替换；`LICENSE`、`docs/licenses/` 与 AGPL/署名声明不被移除。
+- Hentai-Park 展示站点选择（补丁 `0007`，`HomeShelves.kt`）保持 `ModalBottomSheet` 底部弹层抽屉，不退回居中 AlertDialog。
 
 ## 清理与回退
 
