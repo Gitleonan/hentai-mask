@@ -11,8 +11,8 @@
 ## 这是什么
 
 - 打开应用，看到的是一个普通的视频下载器：粘贴链接，解析并保存视频、音频或图集。
-- 在输入框输入 **`hentai`**（不区分大小写，忽略首尾空格）并点击「解析」或按回车，就会跳转到 Hentai-Park。
-- 从 Hentai-Park 返回会回到下载器页面；进程结束或重新打开应用，依然先看到下载器外壳。
+- 在输入框输入 **`hentai`**（不区分大小写，忽略首尾空格）并点击「解析」或按回车，外层界面会像瓷壳一样碎裂、卸下「面具」，然后跳转到 Hentai-Park。
+- 从 Hentai-Park 返回时，碎裂的瓷壳会反向合拢、自动「戴回面具」；进程结束或重新打开应用，依然先看到下载器外壳。
 - 只有一个 APK：没有第二个图标，也没有插件；应用名、图标和 APK 文件名都是下载器自己的样子。
 - 只发布 **Android** 版本；进入 Hentai-Park 后，里面就是原汁原味的 HentaiPark，界面和功能不做改动。
 
@@ -116,8 +116,9 @@ GitHub Actions 会自动构建、签名、校验 APK，并把 `Video.Downloader.
 
 - 单 Android APK：外壳（Video Downloader）+ 里层（Hentai-Park）。
 - 唯一入口是 `com.galaxy.downloader.MainActivity`；`clearTaskOnLaunch` 保证重新打开先回到外壳。
-- 面具触发：`src/shell/assets/js/mask.js` 拦截输入框严格等于 `hentai` 的点击/回车，调用原生桥 `openHentai()`；
-  原生桥在 `src/patches/0002-shell-mask-bridge.patch` 中注入。
+- 面具触发：`src/shell/assets/js/mask.js` 拦截输入框严格等于 `hentai` 的点击/回车；
+  `src/shell/assets/js/transition.js` 播放瓷壳碎裂转场（`window.MaskTransition`），结束后调用原生桥 `openHentai()`；
+  原生桥与返回钩子 `window.__maskReturn` 在 `src/patches/0002-shell-mask-bridge.patch` 中注入。
 - 版本与 Release：标签 `vX.Y.Z` → `versionName=X.Y.Z`、`versionCode=X*10000+Y*100+Z`；资产固定为
   `Video.Downloader.apk`；应用内更新源指向本仓库 Releases（补丁 `0004`）。
 
@@ -125,7 +126,7 @@ GitHub Actions 会自动构建、签名、校验 APK，并把 `Video.Downloader.
 
 | 路径 | 作用 |
 | --- | --- |
-| `src/shell/assets/` | 原创 H5 页面（`index.html`、`css/style.css`、`js/core.js`、`js/app.js`、`js/mask.js`） |
+| `src/shell/assets/` | 原创 H5 页面（`index.html`、`css/style.css`、`js/core.js`、`js/transition.js`、`js/mask.js`、`js/app.js`） |
 | `src/shell/res/` | 原创图标与配色；`src/shell/tools/generate-icons.mjs` 可重新生成 PNG |
 | `src/patches/` | 对上游构建树的最小补丁，`0001`–`0005` 按文件名顺序应用 |
 | `src/scripts/prepare-build.sh` | 从两个子模块重建 `.build/hentai-park` 集成树，并做关键断言 |

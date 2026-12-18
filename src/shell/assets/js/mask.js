@@ -18,6 +18,17 @@
   function openViaBridge() {
     var bridge = root && root.AppBridge;
     if (!bridge || typeof bridge.openHentai !== 'function') return false;
+    var transition = root && root.MaskTransition;
+    if (transition && typeof transition.enter === 'function') {
+      try {
+        transition.enter(function () {
+          try { bridge.openHentai(); } catch (_) {}
+        });
+        return true;
+      } catch (_) {
+        // 转场出错时退回直接打开
+      }
+    }
     bridge.openHentai();
     return true;
   }

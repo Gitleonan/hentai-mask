@@ -9,7 +9,8 @@ hentai-mask 集成了 Hentai-Park Android 客户端，并继续使用 video-down
 
 - [`src/shell/assets/index.html`](../src/shell/assets/index.html)、
   [`css/style.css`](../src/shell/assets/css/style.css)、
-  [`js/core.js`](../src/shell/assets/js/core.js) 与
+  [`js/core.js`](../src/shell/assets/js/core.js)、
+  [`js/transition.js`](../src/shell/assets/js/transition.js) 与
   [`js/app.js`](../src/shell/assets/js/app.js)。
 - [`src/shell/res/drawable/shell_icon_foreground.xml`](../src/shell/res/drawable/shell_icon_foreground.xml)、
   [`mipmap-anydpi-v26/ic_launcher.xml`](../src/shell/res/mipmap-anydpi-v26/ic_launcher.xml)、
@@ -74,7 +75,7 @@ hentai-mask 集成了 Hentai-Park Android 客户端，并继续使用 video-down
 | [`0003-build-config.patch`](../src/patches/0003-build-config.patch) | Hentai-Park Android `build.gradle.kts` | 包名改为 `com.galaxy.downloader`，版本改由 `maskVersionName`/`maskVersionCode` 注入；关闭 ABI splits，并无条件用 `ndk { abiFilters += abis }` 限制到三套目标 ABI，产出单个 universal APK；加入壳所需 AppCompat；签名配置支持绝对 `storeFile`。 |
 | [`0004-update-source.patch`](../src/patches/0004-update-source.patch) | Rust 更新领域与 FFI | 更新 API 和 Release 页面改指向 `Gitleonan/hentai-mask`；只接受 `Video.Downloader.apk`，核对资产 URL、大小与 SHA-256；任一设备 ABI 都选择这个 universal 包。原 semver、下载完整性及安装前包名/versionCode/签名一致性校验保留。 |
 | [`0005-plugin-compat-version.patch`](../src/patches/0005-plugin-compat-version.patch) | Hentai-Park 插件安装兼容检查 | 插件 `minAppVersion` 改为对比内嵌 Hentai-Park `pubspec.yaml` 的版本，而不是外壳发布版本；继续拒绝不满足最低版本的插件。 |
-| [`src/shell/assets/js/mask.js`](../src/shell/assets/js/mask.js) | 壳页面行为 | 在捕获阶段监听 `#btn-parse` 点击和 `#link-input` 回车；仅当输入 `trim().toLowerCase()` 后严格等于 `hentai` 时阻止原事件并调用 `AppBridge.openHentai()`。普通链接和其他输入不被拦截。 |
+| [`src/shell/assets/js/mask.js`](../src/shell/assets/js/mask.js)、[`js/transition.js`](../src/shell/assets/js/transition.js) | 壳页面行为与面具转场 | 捕获阶段监听 `#btn-parse` 点击和 `#link-input` 回车；仅当输入 `trim().toLowerCase()` 后严格等于 `hentai` 时阻止原事件。转场模块先播放瓷壳碎裂绘制，结束后调用 `AppBridge.openHentai()`；返回时由 `window.__maskReturn()` 反向播放。普通链接和其他输入不被拦截。 |
 | [`src/shell/tools/generate-icons.mjs`](../src/shell/tools/generate-icons.mjs) | 自有启动图标 | 无第三方依赖的 Node.js 脚本；按固定设计坐标与配色生成各密度 PNG。脚本输出确定，生成结果提交在 `src/shell/res/`。 |
 
 `prepare-build.sh` 还执行可重复构建与防错处理：每次移除旧集成树、保留调用方已有的 `key.properties`，并对

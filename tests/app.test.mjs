@@ -256,6 +256,29 @@ test('面具输入：有桥调用 openHentai，无桥只提示不发起解析', 
   assert.equal(env2.doc.elements.get('error-banner').hidden, true);
 });
 
+test('面具输入有转场模块时：先播放转场，结束后再调用 openHentai，不发起解析', async () => {
+  const env = createEnv();
+  const seen = { enter: 0, done: null, openAtEnter: null };
+  env.sandbox.MaskTransition = {
+    enter(done) {
+      seen.enter += 1;
+      seen.openAtEnter = env.calls.openHentai;
+      seen.done = done;
+      return true;
+    },
+  };
+  env.doc.elements.get('link-input').value = 'hentai';
+  env.doc.elements.get('btn-parse').dispatch('click');
+  await flush();
+  assert.equal(seen.enter, 1);
+  assert.equal(seen.openAtEnter, 0);
+  assert.equal(env.calls.openHentai, 0);
+  assert.equal(env.fetchState.calls.length, 0);
+  seen.done();
+  assert.equal(env.calls.openHentai, 1);
+  assert.equal(env.fetchState.calls.length, 0);
+});
+
 test('普通链接解析：回车触发、视频结果、下载/备用重试、音频取消与继续、任务岛', async () => {
   const env = createEnv();
   env.fetchState.payload = videoPayload();

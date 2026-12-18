@@ -17,6 +17,7 @@ node --test tests/*.test.mjs
 
 ```bash
 node --check src/shell/assets/js/core.js
+node --check src/shell/assets/js/transition.js
 node --check src/shell/assets/js/mask.js
 node --check src/shell/assets/js/app.js
 node --check src/shell/tools/generate-icons.mjs
@@ -38,6 +39,7 @@ node src/shell/tools/generate-icons.mjs
 
 - `tests/core.test.mjs`：验证 `src/shell/assets/js/core.js` 纯逻辑：链接提取与裸域名、平台识别、`hentai` 判定、文件名清理（含 `#` 去除与长度）、图文/HLS/实况判定、媒体地址主备选择、Instagram/抖音链接归一、解析响应与历史摘要。
 - `tests/mask.test.mjs`：验证 `src/shell/assets/js/mask.js` 的触发规则（`hentai`、大小写、首尾空白、普通链接、点击解析、回车、非 `hentai` 不触发、缺少原生桥时不拦截）。
+- `tests/transition.test.mjs`：验证面具转场状态机、转场回调时机、重复触发与取消、反向返回动画、减弱动效以及原生桥调用。
 - `tests/app.test.mjs`：用轻量伪 DOM 验证新页面交互：版本/主题与系统栏同步、剪贴板与目录、面具入口、视频/图文解析、任务岛真实事件与取消继续、备用地址重试、实况串行队列、历史记录、HLS 处理与错误提示。
 - `tests/shell-page.test.mjs`：验证自有 H5/图标离线自包含、无外链资源、与 video-downloader 素材不同、图标尺寸与自适应配置齐全、图标生成脚本可重复生成一致 PNG。
 - `tests/build-tree.test.mjs`：验证 `.build/hentai-park` 的关键结构（唯一 LAUNCHER、`clearTaskOnLaunch`、应用名、自有 H5 与图标、FileProvider 分号 authorities、壳硬性约束、更新地址与 `Video.Downloader.apk` 校验、universal APK 配置与三 ABI 打包过滤、插件兼容版本、上游内部品牌未改动）。

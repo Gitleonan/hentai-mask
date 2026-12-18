@@ -769,3 +769,114 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ========== 面具转场：瓷壳碎裂 / 卸下面具 ========== */
+html.mask-transitioning,
+html.mask-transitioning body {
+  overflow: hidden;
+  touch-action: none;
+}
+
+.mask-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: none;
+  overflow: hidden;
+  color: #e9f5f2;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(43, 185, 170, 0.18), transparent 46%),
+    radial-gradient(rgba(233, 245, 242, 0.055) 1px, transparent 1px) 0 0 / 22px 22px,
+    radial-gradient(120% 85% at 50% 0%, #16302c 0%, #0c1a18 46%, #07110f 100%);
+}
+
+.mask-fx.is-active {
+  display: block;
+}
+
+.mask-fx.is-veiled .mask-fx-canvas {
+  display: none;
+}
+
+.mask-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.mask-fx-reveal {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: calc(var(--safe-top) + 24px) 24px calc(var(--safe-bottom) + 32px);
+  text-align: center;
+  pointer-events: none;
+}
+
+.mask-fx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cfe2df;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.mask-fx-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2bb9aa;
+  box-shadow: 0 0 8px rgba(43, 185, 170, 0.72);
+  animation: maskFxPulse 1.8s ease-in-out infinite;
+}
+
+.mask-fx-mark {
+  margin-top: 10px;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.4));
+}
+
+.mask-fx-mark svg {
+  width: 88px;
+  height: 88px;
+  display: block;
+}
+
+.mask-fx-title {
+  margin: 4px 0 0;
+  font-size: 1.06rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #f8fafc;
+}
+
+.mask-fx-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #9db6b1;
+}
+
+@keyframes maskFxPulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mask-fx-dot {
+    animation: none;
+  }
+}
+

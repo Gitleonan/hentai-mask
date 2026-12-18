@@ -269,6 +269,24 @@
     showToast('浏览器预览无法打开下载目录，请在 Android 应用内使用');
   }
 
+  /* 进入 Hentai-Park：有转场模块时先播放瓷壳碎裂动画，结束后再调用原生桥。 */
+  function openHentaiFromShell() {
+    var bridge = window.AppBridge;
+    if (!bridge || typeof bridge.openHentai !== 'function') return false;
+    var go = function () {
+      try { bridge.openHentai(); } catch (_) {}
+    };
+    var transition = window.MaskTransition;
+    if (transition && typeof transition.enter === 'function') {
+      try {
+        transition.enter(go);
+        return true;
+      } catch (_) {}
+    }
+    go();
+    return true;
+  }
+
   /* ---------- 抖音短链还原与解析 ---------- */
   function resolveDouyinShortLink(url) {
     if (!core.isDouyinShortLink(url) || !hasBridge('resolveRedirect')) {
@@ -295,10 +313,7 @@
     if (state.parsing) return;
     var raw = els.linkInput ? els.linkInput.value : '';
     if (core.isMaskValue(raw)) {
-      if (hasBridge('openHentai')) {
-        bridgeCall('openHentai');
-        return;
-      }
+      if (openHentaiFromShell()) return;
       setStatus('当前为网页预览，请在 Android 应用内输入 hentai 进入 Hentai-Park。');
       setError('');
       return;

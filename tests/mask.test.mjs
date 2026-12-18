@@ -188,3 +188,33 @@ test('缺少原生桥时不拦截（页面不在壳内时保持原行为）', ()
   assert.equal(env.calls.appParse, 1);
   assert.equal(event.defaultPrevented, false);
 });
+
+test('有转场模块时先播放转场，结束后再调用原生桥', () => {
+  const env = createEnv('hentai');
+  const seen = { enter: 0, done: null, hentaiAtEnter: null };
+  env.sandbox.MaskTransition = {
+    enter(done) {
+      seen.enter += 1;
+      seen.hentaiAtEnter = env.calls.hentai;
+      seen.done = done;
+      return true;
+    },
+  };
+  const event = env.fire(env.parseButton, 'click');
+  assert.equal(seen.enter, 1);
+  assert.equal(seen.hentaiAtEnter, 0, '转场播放前不应调用 openHentai');
+  assert.equal(env.calls.appParse, 0);
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(typeof seen.done, 'function');
+  seen.done();
+  assert.equal(env.calls.hentai, 1);
+});
+
+test('转场模块抛错时退回直接调用原生桥', () => {
+  const env = createEnv('hentai');
+  env.sandbox.MaskTransition = { enter() { throw new Error('boom'); } };
+  const event = env.fire(env.parseButton, 'click');
+  assert.equal(env.calls.hentai, 1);
+  assert.equal(env.calls.appParse, 0);
+  assert.equal(event.defaultPrevented, true);
+});

@@ -90,6 +90,8 @@ if grep -Fq '${applicationId}.updates,${applicationId}.files' "$MANIFEST"; then
 fi
 assert_grep "$MAIN_ACTIVITY" 'public void openHentai()'
 assert_grep "$MAIN_ACTIVITY" 'com.hentaipark.hentai_park.MainActivity'
+assert_grep "$MAIN_ACTIVITY" 'window.__maskReturn'
+assert_grep "$APP_MAIN/assets/index.html" 'id="mask-fx"'
 assert_grep "$GRADLE_FILE" 'applicationId = "com.galaxy.downloader"'
 assert_grep "$GRADLE_FILE" 'ndk { abiFilters += abis }'
 if grep -Fq 'if (abis.size == 1)' "$GRADLE_FILE"; then
@@ -97,7 +99,7 @@ if grep -Fq 'if (abis.size == 1)' "$GRADLE_FILE"; then
 fi
 assert_grep "$BUILD/native/park-ffi/src/source_service/updates.rs" 'https://api.github.com/repos/Gitleonan/hentai-mask/releases/latest'
 assert_grep "$BUILD/native/park-domain/src/updates.rs" 'Video.Downloader.apk'
-for rel in assets/index.html assets/css/style.css assets/js/app.js assets/js/core.js assets/js/mask.js \
+for rel in assets/index.html assets/css/style.css assets/js/app.js assets/js/core.js assets/js/mask.js assets/js/transition.js \
   res/mipmap-anydpi-v26/ic_launcher.xml res/mipmap-anydpi-v26/ic_launcher_round.xml \
   res/drawable/shell_icon_foreground.xml res/values/colors.xml \
   res/mipmap-mdpi/ic_launcher.png res/mipmap-xxxhdpi/ic_launcher_foreground.png; do

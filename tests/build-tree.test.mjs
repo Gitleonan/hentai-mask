@@ -158,7 +158,7 @@ test('构建树 H5 完全来自 src/shell 自有页面，不含 video-downloader
       `构建树 H5 文件与 src/shell 不一致：${rel}`,
     );
   }
-  for (const rel of ['index.html', 'css/style.css', 'js/app.js', 'js/core.js', 'js/mask.js']) {
+  for (const rel of ['index.html', 'css/style.css', 'js/app.js', 'js/core.js', 'js/mask.js', 'js/transition.js']) {
     assert.equal(buildFiles.includes(rel), true, `缺少自有 H5 文件 ${rel}`);
   }
   assert.equal(existsSync(join(APP_MAIN, 'tools')), false, 'src/shell/tools 不应进入集成构建树');
@@ -182,6 +182,10 @@ test('构建树 H5 完全来自 src/shell 自有页面，不含 video-downloader
   const appJs = read('clients/android/app/src/main/assets/js/app.js');
   assert.match(appJs, /AppBridge/);
   assert.match(appJs, /__nativeDownload/);
+  assert.match(appJs, /MaskTransition/);
+  const transitionJs = read('clients/android/app/src/main/assets/js/transition.js');
+  assert.match(transitionJs, /MaskTransition/);
+  assert.match(transitionJs, /__maskReturn/);
   assert.equal(appJs.includes('galaxy_parse_count_v1'), false);
 });
 
@@ -197,6 +201,8 @@ test('壳 MainActivity 保留原始硬性约束并接入 openHentai 原生桥', 
   assert.match(openHentai[0], /startActivity\(intent\)/);
 
   assert.match(java, /onPageFinished\(WebView view, String url\)[\s\S]*injectMaskHook\(view\)/);
+  assert.match(java, /awaitingHentaiReturn/);
+  assert.match(java, /window\.__maskReturn/);
   assert.match(java, /getAssets\(\)\.open\("js\/mask\.js"\)/);
   assert.match(java, /evaluateJavascript\(/);
 

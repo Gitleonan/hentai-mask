@@ -18,6 +18,7 @@ const CSS = readFileSync(join(SHELL_ASSETS, 'css/style.css'), 'utf8');
 const APP_JS = readFileSync(join(SHELL_ASSETS, 'js/app.js'), 'utf8');
 const CORE_JS = readFileSync(join(SHELL_ASSETS, 'js/core.js'), 'utf8');
 const MASK_JS = readFileSync(join(SHELL_ASSETS, 'js/mask.js'), 'utf8');
+const TRANSITION_JS = readFileSync(join(SHELL_ASSETS, 'js/transition.js'), 'utf8');
 
 function listFiles(dir, base = dir) {
   const out = [];
@@ -42,10 +43,12 @@ test('自有 H5 页面结构包含面具入口与核心交互控件', () => {
     'theme-toggle', 'action-paste', 'action-clear', 'platform-chip', 'status-banner',
     'error-banner', 'loading-panel', 'result-panel', 'history-list', 'history-clear',
     'open-directory', 'task-dock', 'task-toggle', 'task-panel', 'task-list', 'version-text',
+    'mask-fx', 'mask-fx-reveal', 'mask-fx-canvas',
   ]) {
     assert.match(HTML, new RegExp(`id="${id}"`), `缺少控件 #${id}`);
   }
   assert.match(HTML, /<script src="js\/core\.js"><\/script>/);
+  assert.match(HTML, /<script src="js\/transition\.js"><\/script>/);
   assert.match(HTML, /<script src="js\/mask\.js"><\/script>/);
   assert.match(HTML, /<script src="js\/app\.js"><\/script>/);
   assert.match(HTML, /lang="zh-CN"/);
@@ -61,6 +64,7 @@ test('自有页面离线自包含，无外链资源', () => {
   assert.doesNotMatch(CSS, /@import\b/i);
   assert.doesNotMatch(CSS, /url\(\s*["']?https?:/i);
   assert.doesNotMatch(APP_JS, /https?:\/\//i, 'app.js 不应硬编码外链');
+  assert.doesNotMatch(TRANSITION_JS, /https?:\/\//i, 'transition.js 不应硬编码外链');
   const apiLiterals = CORE_JS.match(/https?:\/\/[^\s'"]+/g) ?? [];
   assert.deepEqual(apiLiterals, ['https://downloader-api.bhwa233.com/api/parse?url=']);
 });
@@ -109,7 +113,7 @@ test('自有 H5 与图标不含 video-downloader/galaxy-downloader 素材', () =
   for (const rel of ['js/download.js', 'js/shared.js', 'img/logo.png', 'img/bilibili.svg', 'img/youtube.svg']) {
     assert.equal(existsSync(join(SHELL_ASSETS, rel)), false, `不应复制 video-downloader 资源 ${rel}`);
   }
-  for (const text of [HTML, CSS, APP_JS, CORE_JS, MASK_JS].join('\n')) {
+  for (const text of [HTML, CSS, APP_JS, CORE_JS, MASK_JS, TRANSITION_JS].join('\n')) {
     // 上面已去重，这里检查易被误复制的原页面标识与文案片段。
     for (const marker of ['galaxy_parse_count_v1', 'galaxy-downloader', 'video-downloader', 'PLATFORM_META', 'paste-card', 'send-btn', 'composer-label']) {
       assert.equal(text.includes(marker), false, `页面仍残留标记 ${marker}`);
@@ -201,4 +205,21 @@ test('mask.js 监听目标与新页面 ID 匹配', () => {
   assert.match(MASK_JS, /contains\(event\.target, 'btn-parse'\)/);
   assert.match(HTML, /id="link-input"/);
   assert.match(HTML, /id="btn-parse"/);
+  assert.match(MASK_JS, /MaskTransition/);
+  assert.match(TRANSITION_JS, /Delaunay|buildMesh/);
+  assert.match(TRANSITION_JS, /MaskTransition/);
+  assert.match(TRANSITION_JS, /__maskReturn/);
+  assert.match(TRANSITION_JS, /prefers-reduced-motion/);
+});
+
+test('面具转场样式与结构完整：全屏覆盖、碎裂画布、揭示层与减弱动效', () => {
+  assert.match(CSS, /\.mask-fx\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;[^}]*z-index:/);
+  assert.match(CSS, /\.mask-fx\.is-active\s*\{\s*display:\s*block;/);
+  assert.match(CSS, /\.mask-fx-canvas\s*\{/);
+  assert.match(CSS, /\.mask-fx-reveal\s*\{/);
+  assert.match(HTML, /id="mask-fx-canvas"/);
+  assert.match(HTML, /id="mask-fx-reveal"/);
+  assert.match(TRANSITION_JS, /renderSurfaceSnapshot/);
+  assert.match(TRANSITION_JS, /renderPorcelainFrame/);
+  assert.match(TRANSITION_JS, /returnFromHentai/);
 });

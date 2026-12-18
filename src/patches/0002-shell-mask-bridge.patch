@@ -3,13 +3,22 @@
 @@ -42,6 +42,8 @@
  import androidx.webkit.WebViewAssetLoader;
  import androidx.webkit.WebViewClientCompat;
-
+ 
 +import com.hentaipark.hentai_park.R;
 +
  import java.io.ByteArrayOutputStream;
  import java.io.IOException;
  import java.io.InputStream;
-@@ -178,6 +180,9 @@
+@@ -86,6 +88,8 @@
+      * fetches also halve peak bandwidth on mobile networks. */
+     private final java.util.concurrent.ExecutorService livePhotoExecutor =
+             java.util.concurrent.Executors.newSingleThreadExecutor();
++    /** 从 Hentai-Park 返回壳页面时触发反向面具转场。 */
++    private boolean awaitingHentaiReturn = false;
+ 
+     @SuppressLint("SetJavaScriptEnabled")
+     @Override
+@@ -178,6 +182,9 @@
              @Override
              public void onPageFinished(WebView view, String url) {
                  injectSafeInsets();
@@ -18,8 +27,8 @@
 +                }
              }
          });
-
-@@ -220,6 +225,18 @@
+ 
+@@ -220,6 +227,18 @@
          } else {
              webView.loadUrl(START_URL);
          }
@@ -36,12 +45,14 @@
 +            view.evaluateJavascript(out.toString("UTF-8"), null);
 +        } catch (Exception ignore) {}
      }
-
+ 
      private void handleNewUrl(Uri url) {
-@@ -353,6 +370,21 @@
+@@ -351,6 +370,28 @@
+         public void openDownloadDir() {
+             if (!"appassets.androidplatform.net".equals(currentPageHost)) return;
              mainHandler.post(() -> openDownloadDirInternal());
-         }
-
++        }
++
 +        /** 输入框输入 hentai 并解析/回车时进入同一 APK 内的 Hentai-Park。 */
 +        @JavascriptInterface
 +        public void openHentai() {
@@ -50,13 +61,36 @@
 +                try {
 +                    Intent intent = new Intent();
 +                    intent.setClassName(MainActivity.this, "com.hentaipark.hentai_park.MainActivity");
++                    awaitingHentaiReturn = true;
 +                    startActivity(intent);
 +                } catch (Exception e) {
++                    awaitingHentaiReturn = false;
++                    if (webView != null) {
++                        webView.evaluateJavascript(
++                                "window.MaskTransition && window.MaskTransition.cancel && window.MaskTransition.cancel()",
++                                null);
++                    }
 +                    android.util.Log.d("GalaxyDL", "openHentai failed: " + e);
 +                }
 +            });
-+        }
-+
+         }
+ 
          /** The page owns the theme, so it also owns the bar colours. It reports
-          * its current background (and whether that background is light), and
-          * the shell paints the status bar with it.
+@@ -1392,6 +1433,17 @@
+             android.util.Log.d("GalaxyDL", "open failed: " + e);
+             Toast.makeText(this, "没有找到可以打开该视频的应用",
+                     Toast.LENGTH_SHORT).show();
++        }
++    }
++
++    @Override
++    protected void onResume() {
++        super.onResume();
++        if (awaitingHentaiReturn) {
++            awaitingHentaiReturn = false;
++            if (webView != null) {
++                webView.evaluateJavascript("window.__maskReturn && window.__maskReturn()", null);
++            }
+         }
+     }
+ 
