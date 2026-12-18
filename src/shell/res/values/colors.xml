@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- 自有配色；paper 与 ic_launcher_background 名称保留以兼容壳主题与旧资源引用。 -->
-    <color name="paper">#F4F8F7</color>
-    <color name="ic_launcher_background">#0F766E</color>
-    <color name="shell_icon_background">#0F766E</color>
-</resources>

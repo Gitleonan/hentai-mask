@@ -5,7 +5,7 @@
 
   var FORWARD_MS = 1600;
   var REVERSE_MS = 1050;
-  var DARK_BACKDROP = '#07110f';
+  var DARK_BACKDROP = '#0b0814';
 
   var state = {
     phase: 'idle',        // idle | forward | veiled | reverse
@@ -137,15 +137,21 @@
     }
     return {
       dark: dark,
-      bg: v('--bg', dark ? '#0a1211' : '#f4f8f7'),
-      surface: v('--surface', dark ? '#12211f' : '#ffffff'),
-      surfaceAlt: v('--surface-alt', dark ? '#172a27' : '#f7fbfa'),
-      text: v('--text', dark ? '#e9f5f2' : '#10201d'),
-      muted: v('--text-muted', dark ? '#9db6b1' : '#526661'),
-      line: v('--line', dark ? '#24413c' : '#d3e2de'),
-      accent: v('--accent', dark ? '#2bb9aa' : '#0f766e'),
-      accentSoft: v('--accent-soft', dark ? '#123a35' : '#d9f3ef'),
-      accentText: v('--accent-text', dark ? '#04211e' : '#ffffff')
+      bg: v('--bg', dark ? '#121019' : '#F5F4FA'),
+      bgSink: v('--bg-sink', dark ? '#0C0A12' : '#EAE8F2'),
+      surface: v('--surface', dark ? '#1B1826' : '#FFFFFF'),
+      surface2: v('--surface-2', dark ? '#241F32' : '#F2F1F8'),
+      surface3: v('--surface-3', dark ? '#2E2840' : '#E7E5F1'),
+      text: v('--text', dark ? '#F0EEF7' : '#1C1A26'),
+      text2: v('--text-2', dark ? '#B8B2CC' : '#5A5570'),
+      text3: v('--text-3', dark ? '#8F88A8' : '#66636F'),
+      line: v('--line', dark ? '#302A42' : '#ECEAF4'),
+      accent: v('--accent', '#6C5CE7'),
+      accentInk: v('--accent-ink', dark ? '#B9AEFF' : '#5B4BD6'),
+      accentWash: v('--accent-wash', 'rgba(108, 92, 231, 0.10)'),
+      onAccent: v('--on-accent', '#FFFFFF'),
+      solid: v('--solid', dark ? '#F0EEF7' : '#1C1A26'),
+      onSolid: v('--on-solid', dark ? '#121019' : '#F5F4FA')
     };
   }
   function visibleRect(el) {
@@ -335,6 +341,123 @@
     ctx.restore();
   }
 
+  function paintBoxSoft(ctx, el, fallbackFill) {
+    var style = css(el);
+    ctx.save();
+    if (style && style.boxShadow && style.boxShadow !== 'none') {
+      ctx.shadowColor = 'rgba(40, 32, 90, 0.14)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 4;
+    }
+    var rect = paintBox(ctx, el, fallbackFill);
+    ctx.restore();
+    return rect;
+  }
+  function drawImageBox(ctx, img, rect, radius, theme) {
+    if (!rect) return;
+    ctx.save();
+    roundRectPath(ctx, rect.left, rect.top, rect.width, rect.height, radius || 0);
+    ctx.clip();
+    var drawn = false;
+    if (img && img.complete && img.naturalWidth > 0 && typeof ctx.drawImage === 'function') {
+      try {
+        ctx.drawImage(img, rect.left, rect.top, rect.width, rect.height);
+        drawn = true;
+      } catch (_) {}
+    }
+    if (!drawn) {
+      ctx.fillStyle = theme.accent;
+      ctx.fillRect(rect.left, rect.top, rect.width, rect.height);
+    }
+    ctx.restore();
+  }
+  function drawElText(ctx, el, opts) {
+    if (!el) return;
+    var o = opts || {};
+    var rect = visibleRect(el);
+    if (!rect) return;
+    var style = css(el);
+    var raw = String(el.textContent == null ? '' : el.textContent);
+    if (el.tagName === 'TEXTAREA') raw = String(el.value || '');
+    var text = raw.replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    var theme = o.theme || getTheme();
+    var size = parseFloat(style && style.fontSize) || o.size || 14;
+    var weight = (style && style.fontWeight) || o.weight || '400';
+    var family = (style && style.fontFamily) || '-apple-system, "PingFang SC", sans-serif';
+    var color = o.color || (style && colorVisible(style.color) ? style.color : theme.text);
+    var padX = o.padX || 0;
+    var padY = o.padY || 0;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(rect.left - 1, rect.top - 1, rect.width + 2, rect.height + 2);
+    ctx.clip();
+    ctx.font = weight + ' ' + size + 'px ' + family;
+    ctx.fillStyle = color;
+    if (o.wrap) {
+      var lines = wrapParagraph(ctx, text, Math.max(1, rect.width - padX * 2));
+      var lineH = o.lineHeight || Math.round(size * 1.45);
+      var y = rect.top + padY;
+      ctx.textBaseline = 'top';
+      ctx.textAlign = o.align || 'left';
+      for (var i = 0; i < lines.length; i += 1) {
+        if (y > rect.bottom) break;
+        var x = ctx.textAlign === 'center'
+          ? rect.left + rect.width / 2
+          : (ctx.textAlign === 'right' ? rect.right - padX : rect.left + padX);
+        ctx.fillText(lines[i], x, y);
+        y += lineH;
+      }
+    } else {
+      var fitted = fitText(ctx, text, Math.max(1, rect.width - padX * 2));
+      if (fitted) {
+        ctx.textBaseline = 'middle';
+        if (o.align === 'center') {
+          ctx.textAlign = 'center';
+          ctx.fillText(fitted, rect.left + rect.width / 2, rect.top + rect.height / 2 + 1);
+        } else if (o.align === 'right') {
+          ctx.textAlign = 'right';
+          ctx.fillText(fitted, rect.right - padX, rect.top + rect.height / 2 + 1);
+        } else {
+          ctx.textAlign = 'left';
+          ctx.fillText(fitted, rect.left + padX, rect.top + rect.height / 2 + 1);
+        }
+      }
+    }
+    ctx.restore();
+  }
+  function drawTextarea(ctx, el, theme) {
+    if (!el) return;
+    var rect = visibleRect(el);
+    if (!rect) return;
+    var style = css(el);
+    var value = String(el.value || el.textContent || '');
+    var placeholder = false;
+    if (!value.trim()) { value = String(el.placeholder || ''); placeholder = true; }
+    if (!value.trim()) return;
+    var size = parseFloat(style && style.fontSize) || 14.5;
+    var weight = (style && style.fontWeight) || '400';
+    var family = (style && style.fontFamily) || '-apple-system, "PingFang SC", sans-serif';
+    var padTop = 11;
+    var padX = 12;
+    var lineH = Math.round(size * 1.65);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(rect.left - 1, rect.top - 1, rect.width + 2, rect.height + 2);
+    ctx.clip();
+    ctx.font = weight + ' ' + size + 'px ' + family;
+    ctx.fillStyle = placeholder ? theme.text3 : theme.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    var lines = wrapParagraph(ctx, value, Math.max(1, rect.width - padX * 2));
+    for (var i = 0; i < lines.length; i += 1) {
+      var y = rect.top + padTop + i * lineH;
+      if (y > rect.bottom) break;
+      ctx.fillText(lines[i], rect.left + padX, y);
+    }
+    ctx.restore();
+  }
+
   function renderSurfaceSnapshot() {
     var snapshot = state.snapshot;
     var ctx = state.snapCtx;
@@ -344,95 +467,202 @@
     var theme = getTheme();
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
 
-    // 背景与柔光
-    ctx.fillStyle = theme.bg;
+    // 页面底色与居中应用列
+    ctx.fillStyle = theme.bgSink;
     ctx.fillRect(0, 0, W, H);
-    try {
-      var glow = ctx.createRadialGradient(W * 0.12, -H * 0.1, 0, W * 0.12, -H * 0.1, Math.max(W, H) * 0.75);
-      glow.addColorStop(0, rgbaOf(theme.accentSoft, theme.dark ? 0.55 : 0.95));
-      glow.addColorStop(1, rgbaOf(theme.accentSoft, 0));
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H);
-    } catch (_) {}
+    var appEl = one('.app');
+    var appRect = visibleRect(appEl);
+    var appLeft = appRect ? appRect.left : 0;
+    var appWidth = appRect ? appRect.width : W;
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(appLeft, 0, appWidth, H);
 
-    // 面板与控件底框
-    var boxes = all('.panel, .status-banner, .error-banner, .task-dock, .toast, .part-button, .tag, .icon-button, .action-button, button');
-    var seen = [];
-    for (var i = 0; i < boxes.length; i += 1) {
-      var el = boxes[i];
-      if (seen.indexOf(el) >= 0) continue;
-      seen.push(el);
-      var fallback = '';
-      if (el.classList && el.classList.contains('action-button') && el.classList.contains('accent')) fallback = theme.accent;
-      else if (el.classList && el.classList.contains('tag')) fallback = theme.accentSoft;
-      paintBox(ctx, el, fallback);
-    }
-    var placeholders = all('.cover-frame, .preview-frame, .image-card img, .url-input');
-    for (var p = 0; p < placeholders.length; p += 1) {
-      var node = placeholders[p];
-      var rr = visibleRect(node);
-      if (!rr) continue;
-      var st = css(node);
-      var radius = st ? parseFloat(st.borderTopLeftRadius) || 0 : 0;
-      var fill = st && colorVisible(st.backgroundColor) ? st.backgroundColor : theme.surfaceAlt;
-      if (node.classList.contains('preview-frame')) fill = '#000000';
-      roundRectPath(ctx, rr.left, rr.top, rr.width, rr.height, radius);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      var bw = st ? parseFloat(st.borderTopWidth) || 0 : 0;
-      if (bw > 0 && st && colorVisible(st.borderTopColor)) {
-        ctx.strokeStyle = st.borderTopColor;
-        ctx.lineWidth = bw;
-        ctx.stroke();
-      }
-    }
-
-    // 品牌区
-    var mark = one('.brand-mark');
-    drawBrandMark(ctx, mark ? visibleRect(mark) : null, theme);
-
-    // 文本与按钮文字
-    var textSelectors = [
-      '.brand-copy h1', '.version-text', '.panel-head h2',
-      '.status-banner', '.error-banner', '#loading-text', '.result-title',
-      '.result-desc', '.result-meta', '.notice-box', '.history-title', '.history-url',
-      '.history-meta', '.history-detail > div', '.empty-hint', '.task-name',
-      '.task-state', '.task-row-bottom > span', '.image-card figcaption > span',
-      '.toast'
+    // 卡片与按钮底框（按大块到小块）
+    var boxSelectors = [
+      ['.appbar', theme.bg],
+      ['.chip', theme.surface],
+      ['.chip.on', theme.solid],
+      ['.composer', theme.surface],
+      ['.icon-btn', theme.surface],
+      ['.tool-btn', theme.surface2],
+      ['.send-btn', theme.solid],
+      ['.detected.show', theme.surface2],
+      ['.stat', theme.surface],
+      ['.step', theme.surface],
+      ['.plat-card', theme.surface],
+      ['.tabbar', theme.surface],
+      ['.tab.active', theme.accentWash],
+      ['.taskbar.show .tb-panel', theme.surface],
+      ['.taskbar.show .tb-dot', theme.accent],
+      ['.sheet.show', theme.bg],
+      ['.dl-btn', theme.surface2],
+      ['.ig-all', theme.accent]
     ];
-    for (var s = 0; s < textSelectors.length; s += 1) {
-      var nodes = all(textSelectors[s]);
-      for (var n = 0; n < nodes.length; n += 1) {
-        var item = nodes[n];
-        if (item.classList && item.classList.contains('url-input')) continue;
-        drawParagraph(ctx, item, theme);
+    for (var bi = 0; bi < boxSelectors.length; bi += 1) {
+      var nodes = all(boxSelectors[bi][0]);
+      for (var bn = 0; bn < nodes.length; bn += 1) {
+        paintBoxSoft(ctx, nodes[bn], boxSelectors[bi][1]);
       }
     }
-    var tags = all('.tag, .platform-chip, .task-badge');
-    for (var t = 0; t < tags.length; t += 1) {
-      var tagRect = visibleRect(tags[t]);
-      if (!tagRect) continue;
-      drawLine(ctx, tags[t].textContent, { el: tags[t], rect: tagRect }, {
-        align: 'center', pad: 4, fallbackColor: theme.text
+
+    // 图片：品牌标识、平台图标
+    var brandImg = one('.brand-mark img') || one('.brand-mark');
+    drawImageBox(ctx, brandImg, visibleRect(brandImg), 10, theme);
+    var platImgs = all('.plat-icon img');
+    for (var pi = 0; pi < platImgs.length; pi += 1) {
+      drawImageBox(ctx, platImgs[pi], visibleRect(platImgs[pi]) || visibleRect(platImgs[pi].parentNode), 5, theme);
+    }
+    var aboutLogo = one('.about-card .logo img');
+    if (aboutLogo) drawImageBox(ctx, aboutLogo, visibleRect(aboutLogo), 14, theme);
+
+    // 装饰点/线
+    var sep = one('.hero-eyebrow .sep');
+    var sepRect = visibleRect(sep);
+    if (sepRect) { ctx.fillStyle = theme.accent; ctx.fillRect(sepRect.left, sepRect.top, sepRect.width, sepRect.height); }
+    var live = one('.composer-label .live');
+    var liveRect = visibleRect(live);
+    if (liveRect) {
+      ctx.fillStyle = theme.accent;
+      ctx.beginPath();
+      ctx.arc(liveRect.left + liveRect.width / 2, liveRect.top + liveRect.height / 2, Math.max(2, liveRect.width / 2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    var rules = all('.sec h2 .rule');
+    for (var ri = 0; ri < rules.length; ri += 1) {
+      var rr = visibleRect(rules[ri]);
+      if (!rr) continue;
+      roundRectPath(ctx, rr.left, rr.top, rr.width, rr.height, rr.width / 2);
+      ctx.fillStyle = theme.accent;
+      ctx.fill();
+    }
+    var idxs = all('.step .idx');
+    for (var ii = 0; ii < idxs.length; ii += 1) {
+      var ir = visibleRect(idxs[ii]);
+      if (!ir) continue;
+      roundRectPath(ctx, ir.left, ir.top, ir.width, ir.height, ir.width / 2);
+      ctx.fillStyle = theme.accentWash;
+      ctx.fill();
+      drawElText(ctx, idxs[ii], { align: 'center', color: theme.accentInk, theme: theme });
+    }
+
+    // 顶栏
+    drawElText(ctx, one('.brand-title'), { theme: theme, color: theme.text, weight: '700' });
+    drawElText(ctx, one('.brand-sub'), { theme: theme, color: theme.text3 });
+    var iconBtns = all('.icon-btn');
+    for (var ib = 0; ib < iconBtns.length; ib += 1) {
+      var ibr = visibleRect(iconBtns[ib]);
+      if (!ibr) continue;
+      ctx.strokeStyle = theme.text2;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(ibr.left + ibr.width / 2, ibr.top + ibr.height / 2, 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 首页 Hero
+    drawElText(ctx, one('.hero-eyebrow'), { theme: theme, color: theme.text3, padX: 24, single: true });
+    var h1 = one('.hero h1');
+    if (h1) {
+      drawElText(ctx, h1, { theme: theme, wrap: true, lineHeight: Math.round(26 * 1.32), weight: '700' });
+      var em = h1.querySelector ? h1.querySelector('em') : null;
+      if (em && visibleRect(em)) {
+        var emStyle = css(em);
+        drawElText(ctx, em, {
+          theme: theme,
+          color: emStyle && colorVisible(emStyle.color) ? emStyle.color : theme.accentInk,
+          weight: '700'
+        });
+      }
+    }
+    drawElText(ctx, one('.hero p'), { theme: theme, wrap: true, color: theme.text2, lineHeight: Math.round(13.5 * 1.7) });
+
+    // 平台筛选
+    var chips = all('.chip');
+    for (var ci = 0; ci < chips.length; ci += 1) {
+      var isOn = chips[ci].classList && chips[ci].classList.contains('on');
+      drawElText(ctx, chips[ci], {
+        theme: theme,
+        align: 'center',
+        color: isOn ? theme.onSolid : theme.text2,
+        weight: '650'
       });
     }
-    var textarea = byId('link-input');
-    if (textarea && visibleRect(textarea)) {
-      drawParagraph(ctx, textarea, theme);
+
+    // 输入卡片
+    drawElText(ctx, one('.composer-label'), { theme: theme, color: theme.text2, padX: 14, single: true });
+    drawElText(ctx, one('.composer-hint'), { theme: theme, color: theme.text3, align: 'right', padX: 14, single: true });
+    drawTextarea(ctx, byId('link-input'), theme);
+    var tools = all('.tool-btn');
+    for (var ti = 0; ti < tools.length; ti += 1) {
+      drawElText(ctx, tools[ti], { theme: theme, align: 'center', color: theme.text2, weight: '650' });
     }
-    var buttons = all('button');
-    for (var b = 0; b < buttons.length; b += 1) {
-      var btn = buttons[b];
-      var bRect = visibleRect(btn);
-      if (!bRect) continue;
-      var label = String(btn.innerText != null ? btn.innerText : btn.textContent || '').trim();
-      if (!label) continue;
-      var bStyle = css(btn);
-      var color = bStyle && colorVisible(bStyle.color) ? bStyle.color : theme.text;
-      drawLine(ctx, label, { el: btn, rect: bRect }, {
-        align: 'center', pad: 4, fallbackColor: color
+    var send = one('.send-btn');
+    if (send) {
+      var sendStyle = css(send);
+      drawElText(ctx, send, {
+        theme: theme,
+        align: 'center',
+        color: sendStyle && colorVisible(sendStyle.color) ? sendStyle.color : theme.onSolid,
+        weight: '700'
       });
     }
+    // 已识别链接条（口令 hentai 不会出现此条；仅在页面本身有链接时绘制）
+    var detectedTag = one('.detected .tag');
+    if (detectedTag && visibleRect(detectedTag)) {
+      var tagStyle = css(detectedTag);
+      var tagFill = tagStyle && colorVisible(tagStyle.backgroundColor) ? tagStyle.backgroundColor : theme.accent;
+      roundRectPath(ctx, visibleRect(detectedTag).left, visibleRect(detectedTag).top, visibleRect(detectedTag).width, visibleRect(detectedTag).height, 999);
+      ctx.fillStyle = tagFill;
+      ctx.fill();
+      drawElText(ctx, detectedTag, { theme: theme, align: 'center', color: theme.onAccent, weight: '700' });
+    }
+    drawElText(ctx, one('.detected .url'), { theme: theme, color: theme.text3, padX: 6, single: true });
+
+    // 统计 / 说明 / 平台卡片
+    var nums = all('.stat .num');
+    for (var ni = 0; ni < nums.length; ni += 1) drawElText(ctx, nums[ni], { theme: theme, color: theme.text, weight: '800', padX: 4 });
+    var labs = all('.stat .lab');
+    for (var li = 0; li < labs.length; li += 1) drawElText(ctx, labs[li], { theme: theme, color: theme.text3, padX: 4 });
+
+    var secs = all('.sec h2');
+    for (var si = 0; si < secs.length; si += 1) drawElText(ctx, secs[si], { theme: theme, color: theme.text, weight: '700', padX: 12 });
+    var moreBtns = all('.sec .more');
+    for (var mi = 0; mi < moreBtns.length; mi += 1) drawElText(ctx, moreBtns[mi], { theme: theme, color: theme.text3, align: 'center' });
+
+    var stepTs = all('.step .t');
+    for (var st = 0; st < stepTs.length; st += 1) drawElText(ctx, stepTs[st], { theme: theme, color: theme.text, weight: '700', padX: 8 });
+    var stepDs = all('.step .d');
+    for (var sd = 0; sd < stepDs.length; sd += 1) drawElText(ctx, stepDs[sd], { theme: theme, wrap: true, color: theme.text2, padX: 8, lineHeight: 19 });
+
+    var platNames = all('.plat-card .name');
+    for (var pn = 0; pn < platNames.length; pn += 1) drawElText(ctx, platNames[pn], { theme: theme, color: theme.text, weight: '650', padX: 6 });
+
+    // 底部导航
+    var tabs = all('.tab');
+    for (var tb = 0; tb < tabs.length; tb += 1) {
+      var tabStyle = css(tabs[tb]);
+      var active = tabs[tb].classList && tabs[tb].classList.contains('active');
+      drawElText(ctx, tabs[tb], {
+        theme: theme,
+        align: 'center',
+        color: active ? theme.accentInk : (tabStyle && colorVisible(tabStyle.color) ? tabStyle.color : theme.text3),
+        weight: '600',
+        padY: 8
+      });
+    }
+
+    // 结果弹层 / 任务岛 / Toast 等浮层
+    var sheet = one('.sheet.show');
+    if (sheet) {
+      var sheetRects = all('.result-head h3, .result-title, .result-meta, .ig-count, .ig-note, .notice');
+      for (var sr = 0; sr < sheetRects.length; sr += 1) drawElText(ctx, sheetRects[sr], { theme: theme, wrap: sr > 2, color: theme.text, padX: 6 });
+      var dlBtns = all('.dl-btn');
+      for (var db = 0; db < dlBtns.length; db += 1) drawElText(ctx, dlBtns[db], { theme: theme, align: 'center', color: theme.text, weight: '700' });
+    }
+    var tbTitle = one('.taskbar.show .tb-title');
+    if (tbTitle) drawElText(ctx, tbTitle, { theme: theme, color: theme.text, weight: '700' });
+    var toast = one('.toast.show');
+    if (toast) drawElText(ctx, toast, { theme: theme, color: theme.onSolid, align: 'center', padX: 12 });
   }
 
   /* ========================= 全画幅无缝 Delaunay 网格 ========================= */
@@ -829,10 +1059,31 @@
   }
 
   /* ========================= 生命周期与播放 ========================= */
+  function viewportSize() {
+    var d = getDoc();
+    var fx = byId('mask-fx');
+    var fxRect = fx && typeof fx.getBoundingClientRect === 'function' ? fx.getBoundingClientRect() : null;
+    var docEl = d && d.documentElement;
+    var W = Math.max(
+      1,
+      fxRect && fxRect.width > 1 ? fxRect.width : 0,
+      root.innerWidth || 0,
+      docEl && docEl.clientWidth ? docEl.clientWidth : 0
+    );
+    var H = Math.max(
+      1,
+      fxRect && fxRect.height > 1 ? fxRect.height : 0,
+      root.innerHeight || 0,
+      docEl && docEl.clientHeight ? docEl.clientHeight : 0
+    );
+    return { W: W, H: H };
+  }
+
   function measure() {
     var d = getDoc();
-    var W = Math.max(1, root.innerWidth || (d && d.documentElement && d.documentElement.clientWidth) || 390);
-    var H = Math.max(1, root.innerHeight || (d && d.documentElement && d.documentElement.clientHeight) || 780);
+    var size = viewportSize();
+    var W = size.W;
+    var H = size.H;
     var dpr = Math.min(root.devicePixelRatio || 1, 2);
     state.W = W;
     state.H = H;
@@ -841,9 +1092,10 @@
     var canvas = els.canvas;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
+    // 画布尺寸交给 CSS 跟随全屏容器，避免键盘收起/旋转后残留旧的 px 高度。
     if (canvas.style) {
-      canvas.style.width = W + 'px';
-      canvas.style.height = H + 'px';
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
     }
     state.ctx = canvas.getContext('2d');
     if (d && typeof d.createElement === 'function') {
@@ -853,6 +1105,25 @@
       state.snapshot = snap;
       state.snapCtx = snap.getContext('2d');
     }
+  }
+
+  function handleViewportResize() {
+    if (state.phase !== 'forward' && state.phase !== 'veiled') return;
+    var size = viewportSize();
+    if (Math.abs(size.W - state.W) < 1 && Math.abs(size.H - state.H) < 1) return;
+    try {
+      measure();
+      renderSurfaceSnapshot();
+      buildMesh();
+      renderPorcelainFrame(state.phase === 'veiled' ? 1 : state.progress);
+    } catch (_) {}
+  }
+
+  var resizeBound = false;
+  function bindViewportResize() {
+    if (resizeBound || !root || typeof root.addEventListener !== 'function') return;
+    resizeBound = true;
+    root.addEventListener('resize', handleViewportResize);
   }
 
   function forwardFrame() {
@@ -942,6 +1213,7 @@
       state.phase = 'forward';
       state.onEnter = callback;
       syncBars(DARK_BACKDROP, false);
+      bindViewportResize();
       measure();
       if (!state.ctx || !state.snapshot || !state.snapCtx) throw new Error('canvas unavailable');
       renderSurfaceSnapshot();
@@ -966,10 +1238,8 @@
       return false;
     }
     try {
-      var d = getDoc();
-      var W = Math.max(1, root.innerWidth || (d && d.documentElement && d.documentElement.clientWidth) || state.W);
-      var H = Math.max(1, root.innerHeight || (d && d.documentElement && d.documentElement.clientHeight) || state.H);
-      if (W !== state.W || H !== state.H) {
+      var size = viewportSize();
+      if (size.W !== state.W || size.H !== state.H) {
         measure();
         renderSurfaceSnapshot();
         buildMesh();

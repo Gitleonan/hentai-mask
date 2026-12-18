@@ -103,23 +103,34 @@ class FakeCanvas extends FakeElement {
 function createEnv(options = {}) {
   const { reducedMotion = false, missingFx = false, failContext = false, dark = false } = options;
   let nowValue = 0;
+  let viewportW = 390;
+  let viewportH = 780;
   const rafQueue = new Map();
+  const winListeners = new Map();
   let nextRafId = 1;
   const bars = [];
+  const createdCanvases = [];
+
+  const palette = dark ? {
+    '--bg': '#121019', '--bg-sink': '#0C0A12', '--surface': '#1B1826',
+    '--surface-2': '#241F32', '--surface-3': '#2E2840', '--text': '#F0EEF7',
+    '--text-2': '#B8B2CC', '--text-3': '#8F88A8', '--line': '#302A42',
+    '--accent': '#6C5CE7', '--accent-ink': '#B9AEFF', '--accent-wash': 'rgba(155,140,255,0.16)',
+    '--on-accent': '#17122B', '--solid': '#F0EEF7', '--on-solid': '#121019',
+  } : {
+    '--bg': '#F5F4FA', '--bg-sink': '#EAE8F2', '--surface': '#FFFFFF',
+    '--surface-2': '#F2F1F8', '--surface-3': '#E7E5F1', '--text': '#1C1A26',
+    '--text-2': '#5A5570', '--text-3': '#66636F', '--line': '#ECEAF4',
+    '--accent': '#6C5CE7', '--accent-ink': '#5B4BD6', '--accent-wash': 'rgba(108,92,231,0.10)',
+    '--on-accent': '#FFFFFF', '--solid': '#1C1A26', '--on-solid': '#F5F4FA',
+  };
 
   const docEl = new FakeElement('HTML');
   docEl.attrs['data-theme'] = dark ? 'dark' : 'light';
+  docEl.clientWidth = viewportW;
+  docEl.clientHeight = viewportH;
   docEl.computed = makeStyle({
-    getPropertyValue(name) {
-      if (name === '--bg') return dark ? '#0a1211' : '#f4f8f7';
-      if (name === '--surface') return '#ffffff';
-      if (name === '--text') return '#10201d';
-      if (name === '--text-muted') return '#526661';
-      if (name === '--line') return '#d3e2de';
-      if (name === '--accent') return '#0f766e';
-      if (name === '--accent-soft') return '#d9f3ef';
-      return '';
-    },
+    getPropertyValue(name) { return palette[name] || ''; },
   });
 
   const fx = new FakeElement('DIV', 'mask-fx');
@@ -131,22 +142,60 @@ function createEnv(options = {}) {
   const btn = new FakeElement('BUTTON', 'btn-parse');
   btn.textContent = '解析';
   btn.innerText = '解析';
-  btn._rect = { left: 210, top: 220, width: 150, height: 48, right: 360, bottom: 268 };
+  btn._rect = { left: 300, top: 220, width: 70, height: 36, right: 370, bottom: 256 };
 
   const input = new FakeElement('TEXTAREA', 'link-input');
   input.value = 'hentai';
-  input._rect = { left: 16, top: 120, width: 358, height: 96, right: 374, bottom: 216 };
+  input._rect = { left: 28, top: 160, width: 334, height: 84, right: 362, bottom: 244 };
 
-  const panel = new FakeElement('SECTION');
-  panel._rect = { left: 12, top: 100, width: 366, height: 300, right: 378, bottom: 400 };
-  const brand = new FakeElement('DIV');
-  brand._rect = { left: 24, top: 24, width: 44, height: 44, right: 68, bottom: 68 };
-  const status = new FakeElement('DIV');
-  status.textContent = '就绪';
-  status._rect = { left: 16, top: 420, width: 358, height: 40, right: 374, bottom: 460 };
-  const tag = new FakeElement('SPAN');
-  tag.textContent = '面具入口';
-  tag._rect = { left: 16, top: 80, width: 90, height: 28, right: 106, bottom: 108 };
+  const app = new FakeElement('DIV');
+  app._rect = { left: 0, top: 0, width: viewportW, height: viewportH, right: viewportW, bottom: viewportH };
+  const appbar = new FakeElement('HEADER');
+  appbar._rect = { left: 0, top: 0, width: viewportW, height: 64, right: viewportW, bottom: 64 };
+  appbar.computed = makeStyle({ backgroundColor: '#F5F4FA', borderTopWidth: '0px', borderTopColor: 'transparent' });
+  const logo = new FakeElement('IMG');
+  logo.complete = true;
+  logo.naturalWidth = 1;
+  logo._rect = { left: 18, top: 16, width: 36, height: 36, right: 54, bottom: 52 };
+  const brandTitle = new FakeElement('DIV');
+  brandTitle.textContent = 'Video Downloader';
+  brandTitle._rect = { left: 65, top: 14, width: 150, height: 20, right: 215, bottom: 34 };
+  const brandSub = new FakeElement('DIV');
+  brandSub.textContent = '抖音 · 小红书 · B站 · YouTube · X · Instagram';
+  brandSub.computed = makeStyle({ fontSize: '11px', color: '#66636F' });
+  brandSub._rect = { left: 65, top: 37, width: 230, height: 16, right: 295, bottom: 53 };
+  const h1 = new FakeElement('H1');
+  h1.textContent = '把喜欢的视频留在手机里';
+  h1._rect = { left: 18, top: 128, width: 320, height: 68, right: 338, bottom: 196 };
+  h1.computed = makeStyle({ fontSize: '26px', fontWeight: '700', color: '#1C1A26' });
+  const em = new FakeElement('EM');
+  em.textContent = '留在手机里';
+  em._rect = { left: 160, top: 162, width: 110, height: 32, right: 270, bottom: 194 };
+  em.computed = makeStyle({ fontSize: '26px', color: '#5B4BD6' });
+  h1.querySelector = (selector) => (selector === 'em' ? em : null);
+  const heroP = new FakeElement('P');
+  heroP.textContent = '复制抖音、小红书、哔哩哔哩、YouTube、X 或 Instagram 的分享链接，粘贴到下方即可解析下载。';
+  heroP.computed = makeStyle({ fontSize: '13.5px', color: '#5A5570' });
+  heroP._rect = { left: 18, top: 204, width: 330, height: 44, right: 348, bottom: 248 };
+  const chip = new FakeElement('BUTTON');
+  chip.textContent = '全部';
+  chip.classList.add('on');
+  chip._rect = { left: 18, top: 262, width: 52, height: 32, right: 70, bottom: 294 };
+  const composer = new FakeElement('DIV');
+  composer._rect = { left: 18, top: 310, width: 354, height: 190, right: 372, bottom: 500 };
+  const composerLabel = new FakeElement('DIV');
+  composerLabel.textContent = '粘贴分享内容';
+  composerLabel._rect = { left: 30, top: 318, width: 100, height: 18, right: 130, bottom: 336 };
+  const send = new FakeElement('BUTTON');
+  send.textContent = '解析';
+  send.computed = makeStyle({ backgroundColor: '#1C1A26', color: '#F5F4FA' });
+  send._rect = { left: 302, top: 448, width: 58, height: 36, right: 360, bottom: 484 };
+  const tabbar = new FakeElement('NAV');
+  tabbar._rect = { left: 0, top: 724, width: viewportW, height: 56, right: viewportW, bottom: 780 };
+  const tab = new FakeElement('BUTTON');
+  tab.textContent = '下载';
+  tab.classList.add('active');
+  tab._rect = { left: 8, top: 730, width: 120, height: 44, right: 128, bottom: 774 };
 
   const elements = {
     'mask-fx': missingFx ? null : fx,
@@ -162,19 +211,35 @@ function createEnv(options = {}) {
     body: docEl,
     getElementById(id) { return elements[id] || null; },
     querySelector(selector) {
-      if (selector === '.brand-mark') return brand;
+      if (selector === '.brand-mark img') return logo;
+      if (selector === '.brand-title') return brandTitle;
+      if (selector === '.brand-sub') return brandSub;
+      if (selector === '.composer-label') return composerLabel;
+      if (selector === '.send-btn') return send;
+      if (selector === '.app') return app;
+      if (selector === '.hero h1') return h1;
+      if (selector === '.hero p') return heroP;
       return null;
     },
     querySelectorAll(selector) {
-      if (selector.startsWith('.panel')) return [panel];
-      if (selector === 'button') return [btn];
-      if (selector === '.tag, .platform-chip, .task-badge') return [tag];
-      if (selector.includes('.status-banner')) return [status];
-      if (selector.includes('.url-input')) return [input];
+      if (selector === '.appbar') return [appbar];
+      if (selector === '.composer') return [composer];
+      if (selector === '.chip') return [chip];
+      if (selector === '.chip.on') return [chip];
+      if (selector === '.send-btn') return [send];
+      if (selector === '.tabbar') return [tabbar];
+      if (selector === '.tab') return [tab];
+      if (selector === '.tab.active') return [tab];
+      if (selector === 'button') return [btn, send];
+      if (selector === '.hero h1') return [h1];
       return [];
     },
     createElement(tag) {
-      if (String(tag).toLowerCase() === 'canvas') return new FakeCanvas();
+      if (String(tag).toLowerCase() === 'canvas') {
+        const c = new FakeCanvas();
+        createdCanvases.push(c);
+        return c;
+      }
       return new FakeElement(tag);
     },
   };
@@ -182,8 +247,8 @@ function createEnv(options = {}) {
   const sandbox = {
     console,
     document: doc,
-    innerWidth: 390,
-    innerHeight: 780,
+    get innerWidth() { return viewportW; },
+    get innerHeight() { return viewportH; },
     devicePixelRatio: 2,
     performance: { now: () => nowValue },
     requestAnimationFrame(cb) {
@@ -195,7 +260,14 @@ function createEnv(options = {}) {
     cancelAnimationFrame(id) { rafQueue.delete(id); },
     setTimeout() { return 0; },
     clearTimeout() {},
-    kickTimeout() { return 0; },
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      if (!winListeners.has(type)) return;
+      winListeners.set(type, winListeners.get(type).filter((fn2) => fn2 !== fn));
+    },
     matchMedia() { return { matches: reducedMotion }; },
     getComputedStyle(el) { return el && el.computed ? el.computed : makeStyle(); },
     AppBridge: {
@@ -223,6 +295,15 @@ function createEnv(options = {}) {
     return elapsed;
   }
 
+  function setViewport(w, h) {
+    viewportW = w;
+    viewportH = h;
+    docEl.clientWidth = w;
+    docEl.clientHeight = h;
+    app._rect = { left: 0, top: 0, width: w, height: h, right: w, bottom: h };
+    for (const fn of winListeners.get('resize') || []) fn();
+  }
+
   return {
     sandbox,
     doc,
@@ -233,9 +314,11 @@ function createEnv(options = {}) {
     btn,
     input,
     bars,
+    createdCanvases,
     rafQueue,
     frame,
     advance,
+    setViewport,
     api: sandbox.MaskTransition,
     now: () => nowValue,
   };
@@ -271,12 +354,13 @@ test('正向转场：全屏瓷壳动画在结束时才回调进入 Hentai-Park',
   assert.equal(env.docEl.classList.contains('mask-transitioning'), true);
   assert.equal(env.canvas.width, 780);
   assert.equal(env.canvas.height, 1560);
-  assert.equal(env.canvas.style.width, '390px');
-  assert.equal(env.canvas.style.height, '780px');
-  assert.deepEqual(env.bars[0], { color: '#07110f', darkIcons: false });
+  assert.equal(env.canvas.style.width, '100%');
+  assert.equal(env.canvas.style.height, '100%');
+  assert.deepEqual(env.bars[0], { color: '#0b0814', darkIcons: false });
 
   // 初始帧已开始绘制瓷片表面
-  assert.ok(env.canvas.ctx.calls.drawImage > 0);
+  assert.ok(env.canvas.ctx.calls.drawImage > 0, '应绘制页面快照与品牌图片');
+  assert.ok(env.createdCanvases[0].ctx.calls.fillText > 0, '应绘制原始页面文本');
   env.advance(600, 100);
   assert.ok(env.canvas.ctx.calls.fill > 0, '开裂后应绘制瓷片光影与背面');
   assert.ok(env.canvas.ctx.calls.stroke > 0, '裂纹与瓷片边缘应被绘制');
@@ -322,7 +406,7 @@ test('反向转场：返回壳页面时戴回面具并清理状态与系统栏',
   assert.equal(env.fx.classList.contains('is-active'), false);
   assert.equal(env.fx.classList.contains('is-veiled'), false);
   assert.equal(env.docEl.classList.contains('mask-transitioning'), false);
-  assert.deepEqual(env.bars.at(-1), { color: '#f4f8f7', darkIcons: true });
+  assert.deepEqual(env.bars.at(-1), { color: '#F5F4FA', darkIcons: true });
   assert.equal(env.rafQueue.size, 0);
 
   // 空闲时返回调用无效
@@ -343,7 +427,7 @@ test('取消转场：不触发进入回调并恢复页面与系统栏', () => {
   assert.equal(env.rafQueue.size, 0);
   assert.equal(env.fx.classList.contains('is-active'), false);
   assert.equal(env.docEl.classList.contains('mask-transitioning'), false);
-  assert.deepEqual(env.bars.at(-1), { color: '#f4f8f7', darkIcons: true });
+  assert.deepEqual(env.bars.at(-1), { color: '#F5F4FA', darkIcons: true });
 });
 
 test('深色主题返回时恢复深色系统栏', () => {
@@ -353,7 +437,7 @@ test('深色主题返回时恢复深色系统栏', () => {
   env.api.returnFromHentai();
   env.advance(1100);
   assert.equal(env.api.phase(), 'idle');
-  assert.deepEqual(env.bars.at(-1), { color: '#0a1211', darkIcons: false });
+  assert.deepEqual(env.bars.at(-1), { color: '#121019', darkIcons: false });
 });
 
 test('减弱动效：跳过动画并立即进入', () => {
@@ -382,4 +466,24 @@ test('缺少转场节点或画布上下文时直接进入，不阻塞跳转', ()
   assert.equal(noCtx.api.phase(), 'idle');
   assert.equal(noCtx.fx.classList.contains('is-active'), false);
   assert.equal(noCtx.rafQueue.size, 0);
+});
+
+test('键盘收起导致视口变高时，画布与网格按全屏重新测量', () => {
+  const env = createEnv();
+  env.setViewport(390, 360);
+  let finished = 0;
+  env.api.enter(() => { finished += 1; });
+  assert.equal(env.canvas.width, 780);
+  assert.equal(env.canvas.height, 720, '初始按当前视口高度');
+  assert.equal(env.api.phase(), 'forward');
+
+  env.setViewport(390, 780);
+  assert.equal(env.canvas.width, 780);
+  assert.equal(env.canvas.height, 1560, '视口恢复后应重新测量为全屏');
+  assert.equal(env.canvas.style.height, '100%');
+  assert.equal(env.api.phase(), 'forward');
+
+  env.advance(1800);
+  assert.equal(finished, 1);
+  assert.equal(env.api.phase(), 'veiled');
 });

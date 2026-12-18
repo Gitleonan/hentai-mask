@@ -81,7 +81,7 @@ test('唯一 LAUNCHER 是壳 Activity，且冷启动复位语义完整', () => {
   assert.doesNotMatch(hp, /LAUNCHER|action\.MAIN/, 'Hentai-Park MainActivity 不得再作为启动入口');
 });
 
-test('应用名与图标来自 src/shell 自有资源，保留 Hentai-Park 内部图标', () => {
+test('应用名、logo 与启动图标复用 video-downloader 原资源，保留 Hentai-Park 内部图标', () => {
   const manifest = read('clients/android/app/src/main/AndroidManifest.xml');
   const application = manifest.match(/<application\b[^>]*>/)?.[0] ?? '';
   assert.match(application, /android:label="@string\/app_name"/);
@@ -91,52 +91,35 @@ test('应用名与图标来自 src/shell 自有资源，保留 Hentai-Park 内�
 
   const strings = read('clients/android/app/src/main/res/values/strings.xml');
   assert.match(strings, /<string name="app_name">Video Downloader<\/string>/);
-  // 沿用 video-downloader 的非图标壳资源。
   assertSameFile(['clients/android/app/src/main/res/values/strings.xml'], ['app/src/main/res/values/strings.xml'], 'strings.xml');
   assertSameFile(['clients/android/app/src/main/res/values/themes.xml'], ['app/src/main/res/values/themes.xml'], 'themes.xml');
+  assertSameFile(['clients/android/app/src/main/res/values/colors.xml'], ['app/src/main/res/values/colors.xml'], 'colors.xml');
   assertSameFile(['clients/android/app/src/main/res/values-night/colors.xml'], ['app/src/main/res/values-night/colors.xml'], 'values-night/colors.xml');
   assertSameFile(['clients/android/app/src/main/res/xml/file_paths.xml'], ['app/src/main/res/xml/file_paths.xml'], 'file_paths.xml');
 
-  const shellIcons = [
+  for (const rel of [
     'mipmap-anydpi-v26/ic_launcher.xml',
     'mipmap-anydpi-v26/ic_launcher_round.xml',
-    'drawable/shell_icon_foreground.xml',
     'values/colors.xml',
-  ];
-  for (const rel of shellIcons) {
-    assertSameFile(
-      [`clients/android/app/src/main/res/${rel}`],
-      [`res/${rel}`],
-      `自有资源 ${rel}`,
-      SHELL_DIR,
-    );
+  ]) {
+    assertSameFile([`clients/android/app/src/main/res/${rel}`], [`app/src/main/res/${rel}`], `原资源 ${rel}`);
   }
   const adaptive = read('clients/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml');
-  assert.match(adaptive, /@drawable\/shell_icon_foreground/);
-  assert.match(adaptive, /@color\/shell_icon_background/);
-  assert.match(read('clients/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml'), /@drawable\/shell_icon_foreground/);
-  assert.match(read('clients/android/app/src/main/res/values/colors.xml'), /name="ic_launcher_background">#0F766E</);
+  assert.match(adaptive, /@mipmap\/ic_launcher_foreground/);
+  assert.match(adaptive, /@color\/ic_launcher_background/);
+  assert.match(read('clients/android/app/src/main/res/values/colors.xml'), /name="ic_launcher_background">#171D3F</);
 
-  const vdIconHashes = new Set();
-  const collect = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) collect(full);
-      else if (entry.isFile()) vdIconHashes.add(readFileSync(full).toString('base64'));
-    }
-  };
-  collect(join(VD_UPSTREAM, 'app/src/main/res'));
   for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
     for (const fileName of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
       const rel = `clients/android/app/src/main/res/mipmap-${density}/${fileName}`;
-      assertSameFile([rel], [`res/mipmap-${density}/${fileName}`], `自有图标 ${density}/${fileName}`, SHELL_DIR);
-      assert.equal(
-        vdIconHashes.has(readBytes(...rel.split('/')).toString('base64')),
-        false,
-        `图标不得与 video-downloader 素材相同：${density}/${fileName}`,
-      );
+      assertSameFile([rel], [`app/src/main/res/mipmap-${density}/${fileName}`], `原图标 ${density}/${fileName}`);
     }
   }
+  assert.equal(
+    existsSync(join(APP_MAIN, 'res/drawable/shell_icon_foreground.xml')),
+    false,
+    '不应残留自定义图标前景',
+  );
   assertSameFile(
     ['clients/android/app/src/main/res/drawable/ic_launcher_fg.xml'],
     ['clients/android/app/src/main/res/drawable/ic_launcher_fg.xml'],
@@ -145,48 +128,62 @@ test('应用名与图标来自 src/shell 自有资源，保留 Hentai-Park 内�
   );
 });
 
-test('构建树 H5 完全来自 src/shell 自有页面，不含 video-downloader 素材', () => {
+test('构建树保留原 Video Downloader 页面，仅叠加面具转场层', () => {
   const shellAssetDir = join(SHELL_DIR, 'assets');
   const buildAssetDir = join(APP_MAIN, 'assets');
+  const vdAssetDir = join(VD_UPSTREAM, 'app/src/main/assets');
+  const vdFiles = listFiles(vdAssetDir);
   const shellFiles = listFiles(shellAssetDir);
   const buildFiles = listFiles(buildAssetDir);
-  assert.deepEqual(buildFiles, shellFiles, '构建树 assets 必须与 src/shell/assets 完全一致');
-  for (const rel of shellFiles) {
+
+  assert.deepEqual(shellFiles, ['css/mask.css', 'js/mask.js', 'js/transition.js']);
+  const expected = Array.from(new Set([...vdFiles, ...shellFiles])).sort();
+  assert.deepEqual(buildFiles, expected, '构建树 assets 应为原页面文件加面具转场叠加层');
+
+  for (const rel of vdFiles) {
+    if (rel === 'index.html') continue;
+    assert.equal(
+      readFileSync(join(buildAssetDir, rel)).equals(readFileSync(join(vdAssetDir, rel))),
+      true,
+      `原页面资源应保持上游原样：${rel}`,
+    );
+  }
+  for (const rel of ['css/mask.css', 'js/mask.js', 'js/transition.js']) {
     assert.equal(
       readFileSync(join(buildAssetDir, rel)).equals(readFileSync(join(shellAssetDir, rel))),
       true,
-      `构建树 H5 文件与 src/shell 不一致：${rel}`,
+      `面具叠加层与 src/shell 不一致：${rel}`,
     );
-  }
-  for (const rel of ['index.html', 'css/style.css', 'js/app.js', 'js/core.js', 'js/mask.js', 'js/transition.js']) {
-    assert.equal(buildFiles.includes(rel), true, `缺少自有 H5 文件 ${rel}`);
   }
   assert.equal(existsSync(join(APP_MAIN, 'tools')), false, 'src/shell/tools 不应进入集成构建树');
 
-  const vdAssets = join(VD_UPSTREAM, 'app/src/main/assets');
-  const vdFiles = listFiles(vdAssets);
-  const vdHashes = new Set(vdFiles.map((rel) => readFileSync(join(vdAssets, rel)).toString('base64')));
-  for (const rel of buildFiles) {
-    assert.equal(
-      vdHashes.has(readFileSync(join(buildAssetDir, rel)).toString('base64')),
-      false,
-      `构建树 H5 与 video-downloader 素材字节相同：${rel}`,
-    );
-  }
-  for (const rel of ['js/download.js', 'js/shared.js', 'img/logo.png', 'img/bilibili.svg']) {
-    assert.equal(existsSync(join(buildAssetDir, rel)), false, `不得复制 video-downloader 资源：${rel}`);
-  }
   const html = read('clients/android/app/src/main/assets/index.html');
-  assert.match(html, /id="link-input"/);
-  assert.match(html, /id="btn-parse"/);
+  for (const marker of [
+    '<title>Video Downloader</title>', 'id="link-input"', 'id="btn-parse"', 'id="paste-card"',
+    'img/logo.png', 'js/shared.js', 'js/download.js', 'js/app.js',
+  ]) {
+    assert.equal(html.includes(marker), true, `原页面元素缺失：${marker}`);
+  }
+  for (const marker of [
+    'id="mask-fx"', 'id="mask-fx-reveal"', 'id="mask-fx-canvas"', 'css/mask.css',
+    'js/transition.js', 'js/mask.js',
+  ]) {
+    assert.equal(html.includes(marker), true, `面具叠加层缺失：${marker}`);
+  }
+  assert.equal(html.includes('面具入口'), false, '不得出现暴露口令的可见标签');
+
   const appJs = read('clients/android/app/src/main/assets/js/app.js');
-  assert.match(appJs, /AppBridge/);
-  assert.match(appJs, /__nativeDownload/);
-  assert.match(appJs, /MaskTransition/);
+  assert.match(appJs, /PLATFORM_META/);
+  assert.match(appJs, /startParse/);
+  assert.match(appJs, /fetchNoteHtml/);
+  assert.match(appJs, /galaxy_parse_count_v1/);
+  const maskJs = read('clients/android/app/src/main/assets/js/mask.js');
+  assert.match(maskJs, /hideKeyboard/);
+  assert.match(maskJs, /MaskTransition/);
   const transitionJs = read('clients/android/app/src/main/assets/js/transition.js');
   assert.match(transitionJs, /MaskTransition/);
   assert.match(transitionJs, /__maskReturn/);
-  assert.equal(appJs.includes('galaxy_parse_count_v1'), false);
+  assert.match(transitionJs, /addEventListener\('resize'/);
 });
 
 test('壳 MainActivity 保留原始硬性约束并接入 openHentai 原生桥', () => {
@@ -206,9 +203,16 @@ test('壳 MainActivity 保留原始硬性约束并接入 openHentai 原生桥', 
   assert.match(java, /getAssets\(\)\.open\("js\/mask\.js"\)/);
   assert.match(java, /evaluateJavascript\(/);
 
+  const hideKeyboard = java.match(/@JavascriptInterface\s+public void hideKeyboard\(\)\s*\{[\s\S]*?\n\s*\}/);
+  assert.ok(hideKeyboard, '缺少 hideKeyboard 原生桥');
+  assert.match(hideKeyboard[0], /InputMethodManager/);
+  assert.match(hideKeyboard[0], /hideSoftInputFromWindow/);
+  assert.match(hideKeyboard[0], /"appassets\.androidplatform\.net"\.equals\(currentPageHost\)/);
+
   for (const method of [
     'readClipboard', 'writeClipboard', 'appVersion', 'download', 'openDownloadDir',
     'syncSystemBars', 'fetchNoteHtml', 'saveLivePhoto', 'resolveRedirect', 'cancelDownload',
+    'hideKeyboard',
   ]) {
     assert.match(java, new RegExp(`public \\w+ ${method}\\(`), `壳桥方法缺失：${method}`);
   }

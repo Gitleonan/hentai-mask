@@ -25,7 +25,7 @@
 - 识别并解析抖音、小红书、哔哩哔哩、YouTube、X、Instagram 等链接，也支持直接粘贴分享文案。
 - 视频 / 音频预览、下载、提取音频；图文笔记支持逐张或全部下载，支持实况图。
 - 下载任务进度、取消与继续，解析历史，浅色 / 深色主题，剪贴板读取，打开下载目录。
-- 页面与图标均为本项目原创，随 APK 离线内置。
+- 完整复用作者自有项目 Gitleonan/video-downloader 的原页面、logo 与启动图标，原有功能全部保留（含小红书笔记页直抓、实况图、任务岛等）。
 
 ### 里层：Hentai-Park
 
@@ -39,11 +39,11 @@
 | 项目 | 本项目用到的部分 | 许可 |
 | --- | --- | --- |
 | [twobirdsfly/Hentai-Park](https://github.com/twobirdsfly/Hentai-Park) | 完整的 Android 客户端、Rust 核心与站点插件 | AGPL-3.0 |
-| [Gitleonan/video-downloader](https://github.com/Gitleonan/video-downloader) | Java WebView 壳、下载管线与基础壳资源 | 见 [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md) |
+| [Gitleonan/video-downloader](https://github.com/Gitleonan/video-downloader) | 完整 H5 页面、logo/启动图标、Java WebView 壳、下载管线与壳资源（作者自有项目，直接复用） | 见 [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md) |
 
-外壳的 H5 页面、样式、脚本、标志和启动图标由本项目重新原创绘制；解析能力调用第三方公开服务
-`https://downloader-api.bhwa233.com`（仅运行时请求，不随 APK 分发）。详细的来源、固定提交、修改内容与许可说明见
-[docs/ATTRIBUTION.md](docs/ATTRIBUTION.md)。
+外壳完整复用作者自有项目 video-downloader 的原页面、样式、脚本、logo 与启动图标，仅在原页面上注入面具转场叠加层
+（`src/shell/assets/`）；解析能力调用第三方公开服务 `https://downloader-api.bhwa233.com`（仅运行时请求，不随 APK 分发）。
+详细的来源、固定提交、修改内容与许可说明见 [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md)。
 
 ## 本地启动
 
@@ -57,11 +57,12 @@ cd hentai-mask
 ### 只看外壳页面（浏览器预览）
 
 ```bash
-python3 -m http.server 8123 -d src/shell/assets
+bash src/scripts/prepare-build.sh
+python3 -m http.server 8123 -d .build/hentai-park/clients/android/app/src/main/assets
 ```
 
-打开 <http://localhost:8123> 即可预览界面与交互。浏览器里没有原生桥，因此无法保存文件，`hentai` 也只会显示提示；
-完整能力需要安装 APK。
+打开 <http://localhost:8123> 即可预览原 Video Downloader 页面与转场。浏览器里没有原生桥，因此无法保存文件或跳转
+Hentai-Park；完整能力需要安装 APK。
 
 ### 构建 APK
 
@@ -116,9 +117,12 @@ GitHub Actions 会自动构建、签名、校验 APK，并把 `Video.Downloader.
 
 - 单 Android APK：外壳（Video Downloader）+ 里层（Hentai-Park）。
 - 唯一入口是 `com.galaxy.downloader.MainActivity`；`clearTaskOnLaunch` 保证重新打开先回到外壳。
-- 面具触发：`src/shell/assets/js/mask.js` 拦截输入框严格等于 `hentai` 的点击/回车；
-  `src/shell/assets/js/transition.js` 播放瓷壳碎裂转场（`window.MaskTransition`），结束后调用原生桥 `openHentai()`；
-  原生桥与返回钩子 `window.__maskReturn` 在 `src/patches/0002-shell-mask-bridge.patch` 中注入。
+- 原页面与图标：直接复用 `src/upstream/video-downloader` 的 `app/src/main/assets/` 和 `res/`，由补丁 `0006`
+  仅向 `index.html` 注入转场遮罩与脚本引用；不复制或重写其页面逻辑。
+- 面具触发：`src/shell/assets/js/mask.js` 拦截输入框严格等于 `hentai` 的点击/回车，先收键盘并等待视口恢复，
+  再由 `js/transition.js` 播放全屏瓷壳碎裂转场（`window.MaskTransition`），结束后调用原生桥 `openHentai()`；
+  原生桥、`hideKeyboard()` 与返回钩子 `window.__maskReturn` 在 `src/patches/0002-shell-mask-bridge.patch` 中注入。
+- 口令隐匿：原页面输入 `hentai` 不显示任何识别标签；面具叠加层不向页面添加可见提示。
 - 版本与 Release：标签 `vX.Y.Z` → `versionName=X.Y.Z`、`versionCode=X*10000+Y*100+Z`；资产固定为
   `Video.Downloader.apk`；应用内更新源指向本仓库 Releases（补丁 `0004`）。
 
@@ -126,20 +130,20 @@ GitHub Actions 会自动构建、签名、校验 APK，并把 `Video.Downloader.
 
 | 路径 | 作用 |
 | --- | --- |
-| `src/shell/assets/` | 原创 H5 页面（`index.html`、`css/style.css`、`js/core.js`、`js/transition.js`、`js/mask.js`、`js/app.js`） |
-| `src/shell/res/` | 原创图标与配色；`src/shell/tools/generate-icons.mjs` 可重新生成 PNG |
-| `src/patches/` | 对上游构建树的最小补丁，`0001`–`0005` 按文件名顺序应用 |
+| `src/shell/assets/` | 面具叠加层（`css/mask.css`、`js/mask.js`、`js/transition.js`）；原页面与图标由子模块提供 |
+| `src/patches/` | 对上游构建树的最小补丁，`0001`–`0006` 按文件名顺序应用 |
 | `src/scripts/prepare-build.sh` | 从两个子模块重建 `.build/hentai-park` 集成树，并做关键断言 |
 | `src/upstream/` | 两个上游 git submodule，只读，不要直接修改 |
-| `tests/` | 无 Android SDK 的纯 Node 自测（逻辑、伪 DOM、结构、图标原创性、准备脚本） |
+| `tests/` | 无 Android SDK 的纯 Node 自测（面具触发、转场状态机、原页面与图标复用、构建树结构、准备脚本） |
 | `.github/workflows/` | `release.yml` 标签发布 / 手动构建验证；`upstream-sync.yml` 定时同步上游并开 PR |
 | `docs/` | 署名许可与发布维护手册 |
 
 **改动约定**
 
-- 改页面只改 `src/shell/assets/`；改图标先改 `src/shell/tools/generate-icons.mjs` 再运行它，并提交生成结果。
+- 原页面、logo 与启动图标来自 `src/upstream/video-downloader`，由 `prepare-build.sh` 原样复制并随上游同步更新；需要注入内容时改 `src/patches/0006-shell-page-overlay.patch`。
+- 面具触发、转场样式与脚本只改 `src/shell/assets/`。
 - 需要改 Hentai-Park 行为时，新增或修改 `src/patches/` 里的补丁，不要改 `src/upstream/` 子模块。
-- 不复制 video-downloader 的 H5/图标或其他受限素材；自有页面与图标保持原创。
+- 页面不得出现会暴露口令的可见标签，转场在输入法收起后必须覆盖全屏。
 - 不提交密钥、`key.properties`、`.build/`、`dist/` 与 `.agents/`。
 - 每次改动后运行：`rm -rf .build && bash src/scripts/prepare-build.sh && node --test tests/*.test.mjs`。
 - 本机没有 Android SDK 时不需要尝试完整编译，推送后可用 `release.yml` 的 `workflow_dispatch`（输入 `version`）做构建验证。

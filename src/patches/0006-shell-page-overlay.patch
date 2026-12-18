@@ -1,0 +1,43 @@
+--- a/clients/android/app/src/main/assets/index.html
++++ b/clients/android/app/src/main/assets/index.html
+@@ -11,6 +11,7 @@
+ <!-- 字体只用系统中文字体栈：Webfont 仅在设备联网时才解析得到，离线冷启动会
+      静默退化成 SimSun，衬线标题尤其明显。 -->
+ <link rel="stylesheet" href="css/style.css">
++<link rel="stylesheet" href="css/mask.css">
+ <!-- 系统栏避让：安卓壳内由原生把真实 inset 注入成 --safe-t / --safe-b（见 MainActivity
+      的 injectSafeInsets），页面顶栏因此能一路画到状态栏底下、内容再自己下移；注入的是内联
+      自定义属性，优先级高于 :root 里的 env()，壳内只有这一路来源。浏览器与未来 iOS 端没有
+@@ -393,8 +394,32 @@
+   </div>
+ </div>
+
++<!-- 面具转场：瓷壳碎裂层（口令 hentai 触发后覆盖全屏，动画结束进入 Hentai-Park） -->
++<div class="mask-fx" id="mask-fx" aria-hidden="true">
++  <div class="mask-fx-reveal" id="mask-fx-reveal">
++    <div class="mask-fx-badge"><span class="mask-fx-dot"></span><span>已卸下面具 · 无痕空间</span></div>
++    <div class="mask-fx-mark" aria-hidden="true">
++      <svg viewBox="0 0 96 96" fill="none">
++        <path d="M30 42L33 20C33.4 17.5 62.6 17.5 63 20L66 42H30Z" fill="#1e293b" stroke="#cbd5e1" stroke-width="2.4" stroke-linejoin="round"/>
++        <path d="M31.5 36H64.5L65.5 41H30.5L31.5 36Z" fill="#94a3b8"/>
++        <ellipse cx="48" cy="42" rx="25" ry="5.5" fill="#0f172a" stroke="#cbd5e1" stroke-width="2"/>
++        <path d="M18 49C26 46 36 50 48 50C60 50 70 46 78 49C79 63 68 75 56 72C52 71 50 68 48 68C46 68 44 71 40 72C28 75 17 63 18 49Z" fill="#f8fafc" stroke="#0f172a" stroke-width="2.6" stroke-linejoin="round"/>
++        <ellipse cx="33" cy="59" rx="7" ry="4" fill="#0f172a"/>
++        <ellipse cx="63" cy="59" rx="7" ry="4" fill="#0f172a"/>
++        <circle cx="33" cy="59" r="8.5" fill="none" stroke="#64748b" stroke-width="1.8"/>
++        <path d="M25 63C22 72 26 80 23 88" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round"/>
++      </svg>
++    </div>
++    <p class="mask-fx-title">正在进入 Hentai-Park</p>
++    <p class="mask-fx-sub">返回时自动戴回面具</p>
++  </div>
++  <canvas class="mask-fx-canvas" id="mask-fx-canvas" aria-hidden="true"></canvas>
++</div>
++
+ <script src="js/shared.js"></script>
+ <script src="js/download.js"></script>
+ <script src="js/app.js"></script>
++<script src="js/transition.js"></script>
++<script src="js/mask.js"></script>
+ </body>
+ </html>

@@ -1,24 +1,32 @@
 --- a/clients/android/app/src/main/java/com/galaxy/downloader/MainActivity.java
 +++ b/clients/android/app/src/main/java/com/galaxy/downloader/MainActivity.java
-@@ -42,6 +42,8 @@
+@@ -19,6 +19,7 @@
+ import android.os.Looper;
+ import android.os.Message;
+ import android.provider.MediaStore;
++import android.view.View;
+ import android.view.WindowManager;
+ import android.webkit.CookieManager;
+ import android.webkit.DownloadListener;
+@@ -41,6 +42,8 @@
+ import androidx.core.view.WindowInsetsCompat;
  import androidx.webkit.WebViewAssetLoader;
  import androidx.webkit.WebViewClientCompat;
- 
-+import com.hentaipark.hentai_park.R;
 +
++import com.hentaipark.hentai_park.R;
+
  import java.io.ByteArrayOutputStream;
  import java.io.IOException;
- import java.io.InputStream;
-@@ -86,6 +88,8 @@
+@@ -86,6 +89,8 @@
       * fetches also halve peak bandwidth on mobile networks. */
      private final java.util.concurrent.ExecutorService livePhotoExecutor =
              java.util.concurrent.Executors.newSingleThreadExecutor();
 +    /** 从 Hentai-Park 返回壳页面时触发反向面具转场。 */
 +    private boolean awaitingHentaiReturn = false;
- 
+
      @SuppressLint("SetJavaScriptEnabled")
      @Override
-@@ -178,6 +182,9 @@
+@@ -178,6 +183,9 @@
              @Override
              public void onPageFinished(WebView view, String url) {
                  injectSafeInsets();
@@ -27,13 +35,11 @@
 +                }
              }
          });
- 
-@@ -220,6 +227,18 @@
-         } else {
-             webView.loadUrl(START_URL);
+
+@@ -222,6 +230,18 @@
          }
-+    }
-+
+     }
+
 +    /** 注入面具钩子：输入 hentai 时拦截解析并打开 Hentai-Park，其余输入保持原行为。 */
 +    private void injectMaskHook(WebView view) {
 +        if (view == null) return;
@@ -44,10 +50,12 @@
 +            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
 +            view.evaluateJavascript(out.toString("UTF-8"), null);
 +        } catch (Exception ignore) {}
-     }
- 
++    }
++
      private void handleNewUrl(Uri url) {
-@@ -351,6 +370,28 @@
+         String path = url.getPath() == null ? "" : url.getPath().toLowerCase();
+         if (path.endsWith(".mp4") || path.endsWith(".mp3")
+@@ -351,6 +371,45 @@
          public void openDownloadDir() {
              if (!"appassets.androidplatform.net".equals(currentPageHost)) return;
              mainHandler.post(() -> openDownloadDirInternal());
@@ -73,17 +81,30 @@
 +                    android.util.Log.d("GalaxyDL", "openHentai failed: " + e);
 +                }
 +            });
-         }
- 
-         /** The page owns the theme, so it also owns the bar colours. It reports
-@@ -1392,6 +1433,17 @@
-             android.util.Log.d("GalaxyDL", "open failed: " + e);
-             Toast.makeText(this, "没有找到可以打开该视频的应用",
-                     Toast.LENGTH_SHORT).show();
 +        }
-+    }
 +
-+    @Override
++        /** 收起输入法并让 WebView 恢复全屏高度，避免转场画布只覆盖半屏。 */
++        @JavascriptInterface
++        public void hideKeyboard() {
++            if (!"appassets.androidplatform.net".equals(currentPageHost)) return;
++            mainHandler.post(() -> {
++                try {
++                    android.view.inputmethod.InputMethodManager imm =
++                            (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
++                    View target = getCurrentFocus();
++                    if (target == null) target = webView;
++                    if (imm != null && target != null) {
++                        imm.hideSoftInputFromWindow(target.getWindowToken(), 0);
++                    }
++                } catch (Exception ignore) {}
++            });
+         }
+
+         /** The page owns the theme, so it also owns the bar colours. It reports
+@@ -1396,6 +1455,17 @@
+     }
+
+     @Override
 +    protected void onResume() {
 +        super.onResume();
 +        if (awaitingHentaiReturn) {
@@ -91,6 +112,10 @@
 +            if (webView != null) {
 +                webView.evaluateJavascript("window.__maskReturn && window.__maskReturn()", null);
 +            }
-         }
-     }
- 
++        }
++    }
++
++    @Override
+     protected void onDestroy() {
+         teardownNoteRender();
+         super.onDestroy();

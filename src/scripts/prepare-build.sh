@@ -51,10 +51,11 @@ if [ -n "$KEY_PROPS_BACKUP" ]; then
   mv "$KEY_PROPS_BACKUP" "$BUILD/android/key.properties"
 fi
 
-log "叠加 video-downloader 的 Java 壳与非图标资源（不复制其 H5 页面与图标）"
-mkdir -p "$APP_MAIN/java" "$APP_MAIN/res"
+log "叠加 video-downloader 的 Java 壳、H5 页面与资源（作者自有项目，直接复用）"
+mkdir -p "$APP_MAIN/java" "$APP_MAIN/assets" "$APP_MAIN/res"
 cp -R "$VD_SRC/app/src/main/java/." "$APP_MAIN/java/"
-rsync -a --exclude='mipmap*' --exclude='values/colors.xml' "$VD_SRC/app/src/main/res/" "$APP_MAIN/res/"
+cp -R "$VD_SRC/app/src/main/assets/." "$APP_MAIN/assets/"
+cp -R "$VD_SRC/app/src/main/res/." "$APP_MAIN/res/"
 
 log "应用外置补丁"
 shopt -s nullglob
@@ -69,29 +70,32 @@ for patch_file in "${patches[@]}"; do
 done
 
 if [ -d "$SHELL_DIR" ]; then
-  log "叠加 src/shell 自有 H5 页面与图标资源"
-  mkdir -p "$APP_MAIN/assets" "$APP_MAIN/res"
+  log "叠加 src/shell 面具转场脚本与样式（不改动原页面与图标）"
+  mkdir -p "$APP_MAIN/assets"
   cp -R "$SHELL_DIR/assets/." "$APP_MAIN/assets/"
-  cp -R "$SHELL_DIR/res/." "$APP_MAIN/res/"
 fi
 
 log "校验关键集成结果"
 [ -f "$MANIFEST" ] || fail "缺少 AndroidManifest.xml"
 [ -f "$MAIN_ACTIVITY" ] || fail "缺少壳 MainActivity.java"
 [ -f "$APP_MAIN/assets/js/mask.js" ] || fail "缺少 mask.js"
-[ -f "$APP_MAIN/assets/index.html" ] || fail "缺少壳 H5 index.html"
+[ -f "$APP_MAIN/assets/js/transition.js" ] || fail "缺少 transition.js"
+[ -f "$APP_MAIN/assets/css/mask.css" ] || fail "缺少 mask.css"
+[ -f "$APP_MAIN/assets/index.html" ] || fail "缺少 Video Downloader 原页面 index.html"
 [ "$(grep -c 'android.intent.category.LAUNCHER' "$MANIFEST")" -eq 1 ] || fail "LAUNCHER 入口必须唯一"
 assert_grep "$MANIFEST" 'android:name="com.galaxy.downloader.MainActivity"'
 assert_grep "$MANIFEST" 'android:clearTaskOnLaunch="true"'
 assert_grep "$MANIFEST" 'android:label="@string/app_name"'
+assert_grep "$MANIFEST" 'android:icon="@mipmap/ic_launcher"'
+assert_grep "$MANIFEST" 'android:roundIcon="@mipmap/ic_launcher_round"'
 assert_grep "$MANIFEST" 'android:authorities="${applicationId}.updates;${applicationId}.files"'
 if grep -Fq '${applicationId}.updates,${applicationId}.files' "$MANIFEST"; then
   fail "FileProvider authorities 必须使用分号分隔"
 fi
 assert_grep "$MAIN_ACTIVITY" 'public void openHentai()'
+assert_grep "$MAIN_ACTIVITY" 'public void hideKeyboard()'
 assert_grep "$MAIN_ACTIVITY" 'com.hentaipark.hentai_park.MainActivity'
 assert_grep "$MAIN_ACTIVITY" 'window.__maskReturn'
-assert_grep "$APP_MAIN/assets/index.html" 'id="mask-fx"'
 assert_grep "$GRADLE_FILE" 'applicationId = "com.galaxy.downloader"'
 assert_grep "$GRADLE_FILE" 'ndk { abiFilters += abis }'
 if grep -Fq 'if (abis.size == 1)' "$GRADLE_FILE"; then
@@ -99,23 +103,35 @@ if grep -Fq 'if (abis.size == 1)' "$GRADLE_FILE"; then
 fi
 assert_grep "$BUILD/native/park-ffi/src/source_service/updates.rs" 'https://api.github.com/repos/Gitleonan/hentai-mask/releases/latest'
 assert_grep "$BUILD/native/park-domain/src/updates.rs" 'Video.Downloader.apk'
-for rel in assets/index.html assets/css/style.css assets/js/app.js assets/js/core.js assets/js/mask.js assets/js/transition.js \
-  res/mipmap-anydpi-v26/ic_launcher.xml res/mipmap-anydpi-v26/ic_launcher_round.xml \
-  res/drawable/shell_icon_foreground.xml res/values/colors.xml \
-  res/mipmap-mdpi/ic_launcher.png res/mipmap-xxxhdpi/ic_launcher_foreground.png; do
+
+log "校验原 Video Downloader 页面与资源未被替换"
+for rel in index.html css/style.css js/app.js js/download.js js/shared.js img/logo.png; do
+  [ -f "$VD_SRC/app/src/main/assets/$rel" ] || fail "上游缺少素材：$rel"
+done
+for rel in css/style.css js/app.js js/download.js js/shared.js img/logo.png img/bilibili.svg img/youtube.svg; do
+  assert_same "$APP_MAIN/assets/$rel" "$VD_SRC/app/src/main/assets/$rel"
+done
+for rel in mipmap-anydpi-v26/ic_launcher.xml mipmap-anydpi-v26/ic_launcher_round.xml \
+  mipmap-mdpi/ic_launcher.png mipmap-xxxhdpi/ic_launcher_foreground.png \
+  values/colors.xml values/themes.xml values/strings.xml values-night/colors.xml; do
+  assert_same "$APP_MAIN/res/$rel" "$VD_SRC/app/src/main/res/$rel"
+done
+
+log "校验面具转场叠加层"
+for rel in assets/css/mask.css assets/js/mask.js assets/js/transition.js; do
   assert_same "$APP_MAIN/$rel" "$SHELL_DIR/$rel"
 done
-[ ! -e "$APP_MAIN/assets/js/download.js" ] || fail "不得复制 video-downloader 的 H5 脚本"
-[ ! -e "$APP_MAIN/assets/img/logo.png" ] || fail "不得复制 video-downloader 的 H5 图片"
-if cmp -s "$APP_MAIN/res/mipmap-mdpi/ic_launcher.png" "$VD_SRC/app/src/main/res/mipmap-mdpi/ic_launcher.png"; then
-  fail "启动图标必须来自 src/shell 自有素材，而非 video-downloader"
-fi
+assert_grep "$APP_MAIN/assets/index.html" 'id="mask-fx"'
+assert_grep "$APP_MAIN/assets/index.html" 'css/mask.css'
+assert_grep "$APP_MAIN/assets/index.html" 'js/transition.js'
+assert_grep "$APP_MAIN/assets/index.html" 'js/mask.js'
+assert_grep "$APP_MAIN/assets/index.html" 'js/shared.js'
+assert_grep "$APP_MAIN/assets/index.html" 'js/download.js'
+assert_grep "$APP_MAIN/assets/index.html" 'js/app.js'
 assert_grep "$APP_MAIN/assets/index.html" 'id="link-input"'
 assert_grep "$APP_MAIN/assets/index.html" 'id="btn-parse"'
-assert_grep "$APP_MAIN/res/mipmap-anydpi-v26/ic_launcher.xml" '@drawable/shell_icon_foreground'
-assert_grep "$APP_MAIN/res/mipmap-anydpi-v26/ic_launcher.xml" '@color/shell_icon_background'
-if grep -R -I -q -E 'galaxy_parse_count_v1|galaxy-downloader|video-downloader' "$APP_MAIN/assets" "$APP_MAIN/res"; then
-  fail "壳 H5/图标中不得残留 video-downloader/galaxy-downloader 素材标识"
+if grep -R -I -q '面具入口' "$APP_MAIN/assets"; then
+  fail "页面不得出现会暴露口令的可见提示（面具入口）"
 fi
 
 log "完成：$BUILD"

@@ -97,21 +97,16 @@ git fetch origin --tags
 git switch main
 git pull --ff-only
 git submodule status
-node src/shell/tools/generate-icons.mjs
-git diff --exit-code -- src/shell/res
 bash src/scripts/prepare-build.sh
 node --test tests/*.test.mjs
 ```
 
-图标生成脚本不依赖第三方包，并用固定坐标与配色输出确定性 PNG。在干净工作区重跑后必须没有 diff，证明
-`src/shell/res/` 中提交的图标与维护脚本一致。未修改图标时该步骤仅用于发布前一致性校验。
-
 还应在真实 Android 设备上确认：
 
-- 从桌面启动只看得到 Video Downloader 入口，并显示原创 H5 页面和自有图标。
-- 静态页面无外链字体、CDN 或图片；普通链接使用第三方解析 API 工作，解析后的远程封面、图集与媒体可预览
-  或下载，任务岛、历史、主题、剪贴板、打开目录与版本显示可用。
-- 只有输入 `hentai`（含大小写与首尾空白变形）后点击或回车才播放瓷壳碎裂转场并进入 Hentai-Park；无原生桥的网页预览只提示；系统开启「减弱动效」时跳过动画直接进入。
+- 从桌面启动只看得到 Video Downloader 入口，首页与原 video-downloader 一致（原页面、logo 与启动图标），
+  普通链接解析、小红书直抓/实况、任务岛、历史、主题、剪贴板、打开目录与版本显示可用。
+- 输入 `hentai` 时页面不显示任何识别标签或入口提示；点击解析或回车后先收起键盘，再播放覆盖全屏的瓷壳碎裂
+  转场（不出现半屏）。无原生桥的网页预览不跳转；系统开启「减弱动效」时跳过动画直接进入。
 - 在 Hentai-Park 按返回时反向播放「戴回面具」转场回到壳；结束进程后重新启动仍先进入壳。
 - 应用显示应用名、图标和版本信息正确，更新检查能匿名访问公开仓库。
 
@@ -142,9 +137,9 @@ gh run watch <run-id> --repo Gitleonan/hentai-mask
 
 流水线会验证：
 
-- `prepare-build.sh` 是否能在当前子模块提交上无冲突应用全部补丁，并确认 H5/图标完全来自 `src/shell/`、
-  video-downloader 的 assets 与图标未进入集成树、FileProvider authorities 使用分号。
-- `node --test tests/*.test.mjs` 的页面逻辑、交互、图标、原创性、构建树与准备脚本自测是否全部通过。
+- `prepare-build.sh` 是否能在当前子模块提交上无冲突应用全部补丁，并确认原页面/logo/图标与 video-downloader
+  一致、面具叠加层只来自 `src/shell/assets/`、页面无口令提示标签、FileProvider authorities 使用分号。
+- `node --test tests/*.test.mjs` 的面具触发与转场、原页面复用、构建树结构与准备脚本自测是否全部通过。
 - Gradle 是否生成签名后的 universal APK。
 - `apksigner` 是否显示 v2/v3 签名验证成功。
 - `aapt` badging 中的标签、包名、版本、`versionCode` 是否正确，并确认 `native-code` 集合恰好是
@@ -224,16 +219,15 @@ gh run list --repo Gitleonan/hentai-mask --workflow upstream-sync.yml --limit 5
 gitlink 更新提交到 `chore/upstream-sync` 并创建或更新 PR。已有开放 PR 时，工作流会强制更新同一分支，
 不会自动合并或发布。
 
-video-downloader 子模块指针会随工作流更新，但就 APK 内容而言，`prepare-build.sh` 只消费白名单中的 Java
-壳与非图标资源；其 `assets/`、H5 脚本、图片、logo 与 `mipmap*` 图标不会被复制。上游 H5/图标变化既不会
-覆盖 `src/shell/`，也不应被手工搬入本仓库。实际需要审查的联动范围是 video-downloader Java 壳与
-非图标资源，以及 Hentai-Park Android 客户端、核心与补丁兼容性。
+video-downloader 子模块指针会随工作流更新；`prepare-build.sh` 直接复用其 H5 页面、logo、启动图标、Java 壳与
+全部资源。上游页面或图标更新会随子模块同步进入集成树，需要确认补丁 `0006` 仍能只追加面具转场遮罩；实际需要
+审查的联动范围是 video-downloader 原页面/资源/Java 壳，以及 Hentai-Park Android 客户端、核心与补丁兼容性。
 
 ### 审核上游同步 PR
 
-1. 检查两个子模块的新旧提交与上游差异。video-downloader 只看 Java 壳与白名单非图标资源，确认上游 H5 与
-   图标没有被复制进本项目；Hentai-Park 重点看 AndroidManifest、Activity、WebView 桥、构建配置、Rust
-   更新逻辑、下载/插件接口与许可声明。
+1. 检查两个子模块的新旧提交与上游差异。video-downloader 重点确认原页面/logo/图标更新与补丁 `0006` 页面
+   注入仍相容；Hentai-Park 重点看 AndroidManifest、Activity、WebView 桥、构建配置、Rust 更新逻辑、下载/插件
+   接口与许可声明。
 2. 在 PR 分支上运行无 SDK 自测：
 
    ```bash
@@ -258,41 +252,33 @@ video-downloader 子模块指针会随工作流更新，但就 APK 内容而言�
 同步 PR 合并本身不会发版。如需把上游更新交付给用户，应使用新的递增版本标签单独发布，并让 README、
 `ATTRIBUTION.md` 中的固定提交说明重新核对。
 
-## 自有 H5 与图标维护
+## 面具叠加层与原页面维护
 
-页面、视觉资源和脚本都由本项目独立维护：
+原页面、logo、启动图标与业务脚本直接复用作者自有项目 video-downloader，不在本仓库复制或改写：
 
-- `src/shell/assets/`：HTML、CSS、`core.js`、`app.js` 与 `mask.js`。页面不得引用外链字体、CDN、静态
-  图片或第三方脚本；离线自包含只指随 APK 的静态资源，发起解析和加载结果中的远程封面/图集/音视频仍需联网。
-- `src/shell/res/`：vector 前景、adaptive/round icon XML、壳配色，以及 mdpi 到 xxxhdpi 的 PNG。不得用
-  video-downloader 的 assets/mipmap 资源覆盖。
-- `src/shell/tools/generate-icons.mjs`：使用 Node.js 内置模块生成全部密度 PNG。修改图形或配色时，同时修改
-  vector/adaptive 资源与生成脚本，运行 `node src/shell/tools/generate-icons.mjs`，并提交 PNG 的新结果。
-  `tests/shell-page.test.mjs` 会检查尺寸、完整性、无外链资源和重复生成的字节一致性。
+- `src/upstream/video-downloader/app/src/main/assets/`：原 H5 页面、样式、脚本、平台图标与 `img/logo.png`。
+- `src/upstream/video-downloader/app/src/main/res/`：logo、adaptive/round 启动图标、各密度 PNG、配色与壳资源。
+- 页面静态资源全部内置；发起解析后仍会联网调用第三方解析 API，并按返回地址加载远程封面、图集与音视频。
+  解析入口 `API_BASE` 位于 `src/upstream/video-downloader/app/src/main/assets/js/app.js`：
+  `https://downloader-api.bhwa233.com/api/parse?url=`。该服务是第三方运行时 API，不在本仓库或 APK 内分发。
+- `src/shell/assets/` 只保存面具叠加层：`css/mask.css`、`js/mask.js`、`js/transition.js`。
+- `src/patches/0006-shell-page-overlay.patch` 仅向原 `index.html` 追加转场遮罩、样式与脚本引用；不得删改原页面
+  控件、脚本或文案，也不得添加任何会暴露口令的提示标签。
+- 面具钩子捕获 `#btn-parse` 点击与 `#link-input` 回车；严格匹配 `hentai` 后先通过 `blur()` 与
+  `AppBridge.hideKeyboard()` 收起键盘并等待视口恢复，再播放全屏瓷壳碎裂转场。修改后需在真机确认转场覆盖全屏。
 
-解析服务地址集中在 `src/shell/assets/js/core.js` 的 `API_BASE`：
+修改面具叠加层时保持以下边界：
 
-```text
-https://downloader-api.bhwa233.com/api/parse?url=
-```
-
-它是第三方运行时 API，不在本仓库或 APK 内分发。若要替换地址或调整响应适配，需同步更新 `core.js`、
-`tests/core.test.mjs`、`tests/app.test.mjs` 与 README/ATTRIBUTION 中的说明。不得在页面中写入解析服务
-密钥，也不得把 API 不可用时的失败伪装成解析结果。
-
-修改页面时还必须保持以下边界：
-
-- 新页面保留 `#link-input`、`#btn-parse`，并让 `mask.js` 在捕获阶段继续拦截 `hentai`。
-- 不恢复小红书笔记页直抓、离屏 WebView 水合、实况队列 ETA、HLS 分片合并等已移出范围的特化兜底。
-- 不接入新的外链静态资源；Hentai-Park 的通知图标 `drawable/ic_launcher_fg` 不被自有桌面图标覆盖。
-- 集成后桌面图标必须仍由 `src/shell/res/` 提供，`mipmap-anydpi-v26/ic_launcher.xml` 与
-  `ic_launcher_round.xml` 引用有效。
+- 普通链接与其他输入不被拦截，原页面 `startParse`、下载、历史、主题等功能保持原样。
+- 页面不显示「面具入口」等可见标签；输入 `hentai` 时也不出现已识别提示。
+- 原页面、logo 与启动图标继续来自 video-downloader 子模块；Hentai-Park 通知图标 `drawable/ic_launcher_fg` 不被覆盖。
+- 转场画布尺寸使用 CSS `100%` 跟随全屏容器并在窗口 `resize` 时重新测量，不得写死键盘弹出时的半屏高度。
 
 ## 补丁冲突与适配
 
 `prepare-build.sh` 每次都先删除 `.build/hentai-park`，再从子模块重建，所以手工修改生成目录不会保存。
-它只把 video-downloader 的 Java 壳与非图标资源复制到集成树，随后应用 `src/patches/` 并叠加
-`src/shell/assets/`、`src/shell/res/`。补丁失效时必须修改 `src/patches/` 或 `src/shell/`：
+它把 video-downloader 的 Java 壳、原页面与全部资源复制到集成树，随后应用 `src/patches/` 并叠加
+`src/shell/assets/` 的面具叠加层。补丁失效时必须修改 `src/patches/` 或 `src/shell/`：
 
 1. 记录失败的补丁名，例如 `0003-build-config.patch`。`git apply` 会在无法完整应用时让脚本非零退出，不要
    添加容忍失败的选项。
@@ -315,7 +301,8 @@ https://downloader-api.bhwa233.com/api/parse?url=
   authority 使用的逗号写法。
 - ABI 必须无条件用 `ndk { abiFilters += abis }` 限制到三目标；发布校验要求 APK 的 native ABI 集合精确相等。
 - 更新检查仍指向本仓库公开 Releases，只接受 `Video.Downloader.apk`，并保留 semver、摘要、versionCode 与签名一致性校验。
-- H5 页面、脚本与图标必须继续来自 `src/shell/`，不得重新复制 video-downloader 的 assets 或图标素材。
+- 原页面、logo 与启动图标必须继续来自 video-downloader 子模块，补丁 `0006` 只做转场叠加层注入。
+- 页面不得出现暴露口令的可见标签；转场前必须收起键盘并覆盖全屏。
 - Hentai-Park 内部界面品牌不替换；`LICENSE`、`docs/licenses/` 与 AGPL/署名声明不被移除。
 
 ## 清理与回退

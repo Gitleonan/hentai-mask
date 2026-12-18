@@ -11,7 +11,7 @@ function makeNode(id, parentNode = null) {
 }
 
 function createEnv(value = '', withBridge = true) {
-  const calls = { hentai: 0, appParse: 0 };
+  const calls = { hentai: 0, appParse: 0, hideKeyboard: 0, blur: 0 };
   const doc = makeNode('#document');
   const input = makeNode('link-input', null);
   input.value = value;
@@ -20,6 +20,8 @@ function createEnv(value = '', withBridge = true) {
   const other = makeNode('other', null);
   doc.listeners = [];
   doc.readyState = 'complete';
+  doc.activeElement = input;
+  input.blur = () => { calls.blur += 1; };
   doc.addEventListener = (type, fn, capture) => {
     doc.listeners.push({ type, fn, capture: Boolean(capture) });
   };
@@ -32,7 +34,10 @@ function createEnv(value = '', withBridge = true) {
   const sandbox = { document: doc, console };
   sandbox.window = sandbox;
   if (withBridge) {
-    sandbox.AppBridge = { openHentai() { calls.hentai += 1; } };
+    sandbox.AppBridge = {
+      openHentai() { calls.hentai += 1; },
+      hideKeyboard() { calls.hideKeyboard += 1; },
+    };
   }
   vm.runInNewContext(source, sandbox, { filename: 'mask.js' });
 
@@ -217,4 +222,41 @@ test('转场模块抛错时退回直接调用原生桥', () => {
   assert.equal(env.calls.hentai, 1);
   assert.equal(env.calls.appParse, 0);
   assert.equal(event.defaultPrevented, true);
+});
+
+test('有转场时先收起键盘并等待视口恢复，再启动转场；等待期间重复点击不重复触发', () => {
+  const env = createEnv('hentai');
+  const timers = [];
+  env.sandbox.setTimeout = (fn, ms) => {
+    timers.push({ fn, ms });
+    return timers.length;
+  };
+  const seen = { enter: 0, done: null };
+  env.sandbox.MaskTransition = {
+    enter(done) {
+      seen.enter += 1;
+      seen.done = done;
+      return true;
+    },
+  };
+  const first = env.fire(env.parseButton, 'click');
+  assert.equal(first.defaultPrevented, true);
+  assert.equal(env.calls.blur, 1);
+  assert.equal(env.calls.hideKeyboard, 1);
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].ms, 180);
+  assert.equal(seen.enter, 0, '应等键盘收起后再测量并启动转场');
+  assert.equal(env.calls.hentai, 0);
+
+  const second = env.fire(env.parseButton, 'click');
+  assert.equal(second.defaultPrevented, true);
+  assert.equal(timers.length, 1, '等待期间重复点击不重复排程');
+  assert.equal(env.calls.hideKeyboard, 1);
+
+  timers[0].fn();
+  assert.equal(seen.enter, 1);
+  assert.equal(env.calls.hentai, 0);
+  assert.equal(env.calls.appParse, 0);
+  seen.done();
+  assert.equal(env.calls.hentai, 1);
 });
