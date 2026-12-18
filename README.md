@@ -1,4 +1,6 @@
-# hentai-mask
+<p align="center">
+  <img src="docs/images/banner.png" alt="hentai-mask — 给 hentai 戴上面具" width="100%">
+</p>
 
 > **给 hentai 戴上面具。**
 
