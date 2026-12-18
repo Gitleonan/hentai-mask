@@ -13,6 +13,8 @@ const PATCH_DIR = join(ROOT, 'src/patches');
 const MASK_JS = readFileSync(join(SHELL_ASSETS, 'js/mask.js'), 'utf8');
 const TRANSITION_JS = readFileSync(join(SHELL_ASSETS, 'js/transition.js'), 'utf8');
 const MASK_CSS = readFileSync(join(SHELL_ASSETS, 'css/mask.css'), 'utf8');
+const UPDATE_JS = readFileSync(join(SHELL_ASSETS, 'js/shell-update.js'), 'utf8');
+const UPDATE_CSS = readFileSync(join(SHELL_ASSETS, 'css/shell-update.css'), 'utf8');
 const PATCH_0006 = readFileSync(join(PATCH_DIR, '0006-shell-page-overlay.patch'), 'utf8');
 const VD_HTML = readFileSync(join(VD_ASSETS, 'index.html'), 'utf8');
 const VD_APP_JS = readFileSync(join(VD_ASSETS, 'js/app.js'), 'utf8');
@@ -31,7 +33,9 @@ function listFiles(dir, base = dir) {
 test('壳叠加层只包含面具转场脚本与样式，不再替换原页面与图标', () => {
   assert.deepEqual(listFiles(SHELL_ASSETS), [
     'css/mask.css',
+    'css/shell-update.css',
     'js/mask.js',
+    'js/shell-update.js',
     'js/transition.js',
   ]);
   assert.equal(existsSync(join(ROOT, 'src/shell/res')), false, '不再维护自定义图标资源');
@@ -76,6 +80,8 @@ test('0006 补丁只向原页面注入转场遮罩、样式与脚本', () => {
   assert.match(PATCH_0006, /\+<link rel="stylesheet" href="css\/mask\.css">/);
   assert.match(PATCH_0006, /\+<div class="mask-fx" id="mask-fx"/);
   assert.match(PATCH_0006, /\+\s+<canvas class="mask-fx-canvas" id="mask-fx-canvas"/);
+  assert.match(PATCH_0006, /\+<link rel="stylesheet" href="css\/shell-update\.css">/);
+  assert.match(PATCH_0006, /\+<script src="js\/shell-update\.js"><\/script>/);
   assert.match(PATCH_0006, /\+<script src="js\/transition\.js"><\/script>/);
   assert.match(PATCH_0006, /\+<script src="js\/mask\.js"><\/script>/);
   assert.doesNotMatch(PATCH_0006, /^-.*(link-input|btn-parse|brand-title|composer)/m, '不得删改原页面结构');
@@ -83,11 +89,12 @@ test('0006 补丁只向原页面注入转场遮罩、样式与脚本', () => {
 });
 
 test('口令提示隐匿：页面与转场层不出现可见入口标签', () => {
-  for (const text of [MASK_JS, TRANSITION_JS, MASK_CSS, VD_HTML, VD_APP_JS, VD_DOWNLOAD_JS].join('\n')) {
+  for (const text of [MASK_JS, TRANSITION_JS, MASK_CSS, UPDATE_JS, UPDATE_CSS, VD_HTML, VD_APP_JS, VD_DOWNLOAD_JS].join('\n')) {
     assert.equal(text.includes('面具入口'), false, '不得出现会暴露口令的入口标签');
   }
   assert.equal(VD_HTML.includes('支持口令 / 链接'), true, '保留原页面的通用分享口令提示');
   assert.doesNotMatch(MASK_JS, /createElement|innerHTML|insertAdjacentHTML|textContent\s*=|classList\.add/, 'mask.js 不向页面添加可见提示');
+  assert.equal(UPDATE_JS.includes('面具'), false, '更新入口不得暴露面具主题');
 });
 
 test('mask.js：捕获口令、先收键盘再启动转场、异常兜底', () => {
@@ -98,6 +105,22 @@ test('mask.js：捕获口令、先收键盘再启动转场、异常兜底', () =
   assert.match(MASK_JS, /setTimeout\(run, 180\)/);
   assert.match(MASK_JS, /MaskTransition/);
   assert.match(MASK_JS, /AppBridge/);
+});
+
+test('外壳检查更新：Release 校验、原生下载桥与自动检查，且不暴露面具', () => {
+  assert.match(UPDATE_JS, /api\.github\.com\/repos\/Gitleonan\/hentai-mask\/releases\/latest/);
+  assert.match(UPDATE_JS, /Video\.Downloader\.apk/);
+  assert.match(UPDATE_JS, /sha256:/);
+  assert.match(UPDATE_JS, /downloadUpdate/);
+  assert.match(UPDATE_JS, /__shellUpdateProgress/);
+  assert.match(UPDATE_JS, /AppBridge\.appVersion|appVersion/);
+  assert.match(UPDATE_JS, /AUTO_CHECK_MS/);
+  assert.match(UPDATE_JS, /If-None-Match/);
+  assert.match(UPDATE_CSS, /\.shell-update-modal\s*\{/);
+  assert.match(UPDATE_CSS, /\.shell-update-card\s*\{/);
+  assert.match(UPDATE_CSS, /var\(--surface\)/);
+  assert.doesNotMatch(UPDATE_JS, /https?:\/\/(?!api\.github\.com\/repos\/Gitleonan\/hentai-mask\/releases\/latest|github\.com\/Gitleonan\/hentai-mask\/releases\/download\/)/, '更新模块只能访问本仓库 Release 地址');
+  assert.doesNotMatch(UPDATE_CSS, /url\(\s*["']?https?:/i);
 });
 
 test('面具转场：全屏尺寸、失败兜底、原页面快照与返回反向播放', () => {

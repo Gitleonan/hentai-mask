@@ -81,6 +81,8 @@ log "校验关键集成结果"
 [ -f "$APP_MAIN/assets/js/mask.js" ] || fail "缺少 mask.js"
 [ -f "$APP_MAIN/assets/js/transition.js" ] || fail "缺少 transition.js"
 [ -f "$APP_MAIN/assets/css/mask.css" ] || fail "缺少 mask.css"
+[ -f "$APP_MAIN/assets/js/shell-update.js" ] || fail "缺少 shell-update.js"
+[ -f "$APP_MAIN/assets/css/shell-update.css" ] || fail "缺少 shell-update.css"
 [ -f "$APP_MAIN/assets/index.html" ] || fail "缺少 Video Downloader 原页面 index.html"
 [ "$(grep -c 'android.intent.category.LAUNCHER' "$MANIFEST")" -eq 1 ] || fail "LAUNCHER 入口必须唯一"
 assert_grep "$MANIFEST" 'android:name="com.galaxy.downloader.MainActivity"'
@@ -94,6 +96,7 @@ if grep -Fq '${applicationId}.updates,${applicationId}.files' "$MANIFEST"; then
 fi
 assert_grep "$MAIN_ACTIVITY" 'public void openHentai()'
 assert_grep "$MAIN_ACTIVITY" 'public void hideKeyboard()'
+assert_grep "$MAIN_ACTIVITY" 'public void downloadUpdate('
 assert_grep "$MAIN_ACTIVITY" 'com.hentaipark.hentai_park.MainActivity'
 assert_grep "$MAIN_ACTIVITY" 'window.__maskReturn'
 assert_grep "$GRADLE_FILE" 'applicationId = "com.galaxy.downloader"'
@@ -118,13 +121,15 @@ for rel in mipmap-anydpi-v26/ic_launcher.xml mipmap-anydpi-v26/ic_launcher_round
 done
 
 log "校验面具转场叠加层"
-for rel in assets/css/mask.css assets/js/mask.js assets/js/transition.js; do
+for rel in assets/css/mask.css assets/css/shell-update.css assets/js/mask.js assets/js/transition.js assets/js/shell-update.js; do
   assert_same "$APP_MAIN/$rel" "$SHELL_DIR/$rel"
 done
 assert_grep "$APP_MAIN/assets/index.html" 'id="mask-fx"'
 assert_grep "$APP_MAIN/assets/index.html" 'css/mask.css'
 assert_grep "$APP_MAIN/assets/index.html" 'js/transition.js'
 assert_grep "$APP_MAIN/assets/index.html" 'js/mask.js'
+assert_grep "$APP_MAIN/assets/index.html" 'js/shell-update.js'
+assert_grep "$APP_MAIN/assets/index.html" 'css/shell-update.css'
 assert_grep "$APP_MAIN/assets/index.html" 'js/shared.js'
 assert_grep "$APP_MAIN/assets/index.html" 'js/download.js'
 assert_grep "$APP_MAIN/assets/index.html" 'js/app.js'

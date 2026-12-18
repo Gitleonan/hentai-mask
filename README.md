@@ -26,10 +26,12 @@
 - 视频 / 音频预览、下载、提取音频；图文笔记支持逐张或全部下载，支持实况图。
 - 下载任务进度、取消与继续，解析历史，浅色 / 深色主题，剪贴板读取，打开下载目录。
 - 完整复用作者自有项目 Gitleonan/video-downloader 的原页面、logo 与启动图标，原有功能全部保留（含小红书笔记页直抓、实况图、任务岛等）。
+- 自动检查更新：外壳「我的」页提供“检查更新”，启动时静默检测并在发现新版时提示下载安装；Hentai-Park 内部也保留自己的软件更新入口。两边检测同一个合并 Release，更新一次即同时升级外壳与里层。
 
 ### 里层：Hentai-Park
 
 - 完整保留 Hentai-Park Android 客户端：跨站检索、阅读与观看、收藏追更、离线下载、站点插件、翻译、备份等。
+- 内置软件更新（启动时检查、设置中手动检查与下载安装），更新源与外壳一致。
 - 内部名称、界面、图标和数据与上游一致。
 
 ## 来源与致谢
@@ -119,6 +121,9 @@ GitHub Actions 会自动构建、签名、校验 APK，并把 `Video.Downloader.
 - 唯一入口是 `com.galaxy.downloader.MainActivity`；`clearTaskOnLaunch` 保证重新打开先回到外壳。
 - 原页面与图标：直接复用 `src/upstream/video-downloader` 的 `app/src/main/assets/` 和 `res/`，由补丁 `0006`
   仅向 `index.html` 注入转场遮罩与脚本引用；不复制或重写其页面逻辑。
+- 自动更新：`src/shell/assets/js/shell-update.js` 在「我的」页注入检查更新入口并自动检测本仓库 Release，
+  校验 `Video.Downloader.apk` 的名称、SHA-256、大小后由 `AppBridge.downloadUpdate()` 下载、校验签名并拉起系统安装器；
+  Hentai-Park 的 Rust 更新链同样指向本仓库 Release（补丁 `0004`）。单个 APK 只有一个版本，两个入口更新的是同一个包。
 - 面具触发：`src/shell/assets/js/mask.js` 拦截输入框严格等于 `hentai` 的点击/回车，先收键盘并等待视口恢复，
   再由 `js/transition.js` 播放全屏瓷壳碎裂转场（`window.MaskTransition`），结束后调用原生桥 `openHentai()`；
   原生桥、`hideKeyboard()` 与返回钩子 `window.__maskReturn` 在 `src/patches/0002-shell-mask-bridge.patch` 中注入。
@@ -130,18 +135,18 @@ GitHub Actions 会自动构建、签名、校验 APK，并把 `Video.Downloader.
 
 | 路径 | 作用 |
 | --- | --- |
-| `src/shell/assets/` | 面具叠加层（`css/mask.css`、`js/mask.js`、`js/transition.js`）；原页面与图标由子模块提供 |
+| `src/shell/assets/` | 叠加层（面具转场 `css/mask.css`、`js/mask.js`、`js/transition.js`；检查更新 `css/shell-update.css`、`js/shell-update.js`）；原页面与图标由子模块提供 |
 | `src/patches/` | 对上游构建树的最小补丁，`0001`–`0006` 按文件名顺序应用 |
 | `src/scripts/prepare-build.sh` | 从两个子模块重建 `.build/hentai-park` 集成树，并做关键断言 |
 | `src/upstream/` | 两个上游 git submodule，只读，不要直接修改 |
-| `tests/` | 无 Android SDK 的纯 Node 自测（面具触发、转场状态机、原页面与图标复用、构建树结构、准备脚本） |
+| `tests/` | 无 Android SDK 的纯 Node 自测（面具触发、转场状态机、外壳更新、原页面与图标复用、构建树结构、准备脚本） |
 | `.github/workflows/` | `release.yml` 标签发布 / 手动构建验证；`upstream-sync.yml` 定时同步上游并开 PR |
 | `docs/` | 署名许可与发布维护手册 |
 
 **改动约定**
 
 - 原页面、logo 与启动图标来自 `src/upstream/video-downloader`，由 `prepare-build.sh` 原样复制并随上游同步更新；需要注入内容时改 `src/patches/0006-shell-page-overlay.patch`。
-- 面具触发、转场样式与脚本只改 `src/shell/assets/`。
+- 面具触发、转场与外壳检查更新只改 `src/shell/assets/`。
 - 需要改 Hentai-Park 行为时，新增或修改 `src/patches/` 里的补丁，不要改 `src/upstream/` 子模块。
 - 页面不得出现会暴露口令的可见标签，转场在输入法收起后必须覆盖全屏。
 - 不提交密钥、`key.properties`、`.build/`、`dist/` 与 `.agents/`。

@@ -136,7 +136,9 @@ test('构建树保留原 Video Downloader 页面，仅叠加面具转场层', ()
   const shellFiles = listFiles(shellAssetDir);
   const buildFiles = listFiles(buildAssetDir);
 
-  assert.deepEqual(shellFiles, ['css/mask.css', 'js/mask.js', 'js/transition.js']);
+  assert.deepEqual(shellFiles, [
+    'css/mask.css', 'css/shell-update.css', 'js/mask.js', 'js/shell-update.js', 'js/transition.js',
+  ]);
   const expected = Array.from(new Set([...vdFiles, ...shellFiles])).sort();
   assert.deepEqual(buildFiles, expected, '构建树 assets 应为原页面文件加面具转场叠加层');
 
@@ -148,7 +150,7 @@ test('构建树保留原 Video Downloader 页面，仅叠加面具转场层', ()
       `原页面资源应保持上游原样：${rel}`,
     );
   }
-  for (const rel of ['css/mask.css', 'js/mask.js', 'js/transition.js']) {
+  for (const rel of ['css/mask.css', 'css/shell-update.css', 'js/mask.js', 'js/shell-update.js', 'js/transition.js']) {
     assert.equal(
       readFileSync(join(buildAssetDir, rel)).equals(readFileSync(join(shellAssetDir, rel))),
       true,
@@ -166,7 +168,7 @@ test('构建树保留原 Video Downloader 页面，仅叠加面具转场层', ()
   }
   for (const marker of [
     'id="mask-fx"', 'id="mask-fx-reveal"', 'id="mask-fx-canvas"', 'css/mask.css',
-    'js/transition.js', 'js/mask.js',
+    'js/transition.js', 'js/mask.js', 'css/shell-update.css', 'js/shell-update.js',
   ]) {
     assert.equal(html.includes(marker), true, `面具叠加层缺失：${marker}`);
   }
@@ -180,6 +182,10 @@ test('构建树保留原 Video Downloader 页面，仅叠加面具转场层', ()
   const maskJs = read('clients/android/app/src/main/assets/js/mask.js');
   assert.match(maskJs, /hideKeyboard/);
   assert.match(maskJs, /MaskTransition/);
+  const updateJs = read('clients/android/app/src/main/assets/js/shell-update.js');
+  assert.match(updateJs, /downloadUpdate/);
+  assert.match(updateJs, /Video\.Downloader\.apk/);
+  assert.match(updateJs, /__shellUpdateProgress/);
   const transitionJs = read('clients/android/app/src/main/assets/js/transition.js');
   assert.match(transitionJs, /MaskTransition/);
   assert.match(transitionJs, /__maskReturn/);
@@ -208,6 +214,19 @@ test('壳 MainActivity 保留原始硬性约束并接入 openHentai 原生桥', 
   assert.match(hideKeyboard[0], /InputMethodManager/);
   assert.match(hideKeyboard[0], /hideSoftInputFromWindow/);
   assert.match(hideKeyboard[0], /"appassets\.androidplatform\.net"\.equals\(currentPageHost\)/);
+
+  const downloadUpdate = java.match(/@JavascriptInterface\s+public void downloadUpdate\([^)]*\)\s*\{[\s\S]*?\n\s*\}/);
+  assert.ok(downloadUpdate, '缺少 downloadUpdate 原生桥');
+  assert.match(downloadUpdate[0], /"appassets\.androidplatform\.net"\.equals\(currentPageHost\)/);
+  assert.match(downloadUpdate[0], /https:\/\/github\.com\/Gitleonan\/hentai-mask\/releases\/download\/v/);
+  assert.match(downloadUpdate[0], /Video\.Downloader\.apk/);
+  for (const marker of [
+    'performUpdate(', 'sha256File(', 'verifyUpdateApk(', 'getPackageArchiveInfo(',
+    'canRequestPackageInstalls()', 'ACTION_MANAGE_UNKNOWN_APP_SOURCES', 'MessageDigest',
+    'getUriForFile(', 'application/vnd.android.package-archive',
+  ]) {
+    assert.equal(java.includes(marker), true, `更新下载/校验/安装链路缺失：${marker}`);
+  }
 
   for (const method of [
     'readClipboard', 'writeClipboard', 'appVersion', 'download', 'openDownloadDir',

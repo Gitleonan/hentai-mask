@@ -1,14 +1,15 @@
 --- a/clients/android/app/src/main/assets/index.html
 +++ b/clients/android/app/src/main/assets/index.html
-@@ -11,6 +11,7 @@
+@@ -11,6 +11,8 @@
  <!-- 字体只用系统中文字体栈：Webfont 仅在设备联网时才解析得到，离线冷启动会
       静默退化成 SimSun，衬线标题尤其明显。 -->
  <link rel="stylesheet" href="css/style.css">
 +<link rel="stylesheet" href="css/mask.css">
++<link rel="stylesheet" href="css/shell-update.css">
  <!-- 系统栏避让：安卓壳内由原生把真实 inset 注入成 --safe-t / --safe-b（见 MainActivity
       的 injectSafeInsets），页面顶栏因此能一路画到状态栏底下、内容再自己下移；注入的是内联
       自定义属性，优先级高于 :root 里的 env()，壳内只有这一路来源。浏览器与未来 iOS 端没有
-@@ -393,8 +394,32 @@
+@@ -393,8 +395,33 @@
    </div>
  </div>
 
@@ -37,6 +38,7 @@
  <script src="js/shared.js"></script>
  <script src="js/download.js"></script>
  <script src="js/app.js"></script>
++<script src="js/shell-update.js"></script>
 +<script src="js/transition.js"></script>
 +<script src="js/mask.js"></script>
  </body>

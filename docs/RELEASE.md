@@ -108,7 +108,7 @@ node --test tests/*.test.mjs
 - 输入 `hentai` 时页面不显示任何识别标签或入口提示；点击解析或回车后先收起键盘，再播放覆盖全屏的瓷壳碎裂
   转场（不出现半屏）。无原生桥的网页预览不跳转；系统开启「减弱动效」时跳过动画直接进入。
 - 在 Hentai-Park 按返回时反向播放「戴回面具」转场回到壳；结束进程后重新启动仍先进入壳。
-- 应用显示应用名、图标和版本信息正确，更新检查能匿名访问公开仓库。
+- 应用显示应用名、图标和版本信息正确；外壳「我的 → 检查更新」与 Hentai-Park「软件更新」都能匿名访问公开仓库，发现新版后完成下载、SHA-256/签名校验并拉起系统安装器。
 
 当前 CI 不运行真机 UI 自动化，以上交互需人工确认。
 
@@ -139,7 +139,7 @@ gh run watch <run-id> --repo Gitleonan/hentai-mask
 
 - `prepare-build.sh` 是否能在当前子模块提交上无冲突应用全部补丁，并确认原页面/logo/图标与 video-downloader
   一致、面具叠加层只来自 `src/shell/assets/`、页面无口令提示标签、FileProvider authorities 使用分号。
-- `node --test tests/*.test.mjs` 的面具触发与转场、原页面复用、构建树结构与准备脚本自测是否全部通过。
+- `node --test tests/*.test.mjs` 的面具触发与转场、外壳更新、原页面复用、构建树结构与准备脚本自测是否全部通过。
 - Gradle 是否生成签名后的 universal APK。
 - `apksigner` 是否显示 v2/v3 签名验证成功。
 - `aapt` badging 中的标签、包名、版本、`versionCode` 是否正确，并确认 `native-code` 集合恰好是
@@ -274,6 +274,8 @@ video-downloader 子模块指针会随工作流更新；`prepare-build.sh` 直�
 - 原页面、logo 与启动图标继续来自 video-downloader 子模块；Hentai-Park 通知图标 `drawable/ic_launcher_fg` 不被覆盖。
 - 转场画布尺寸使用 CSS `100%` 跟随全屏容器并在窗口 `resize` 时重新测量，不得写死键盘弹出时的半屏高度。
 
+`src/shell/assets/js/shell-update.js` 负责“我的”页检查更新入口与弹层：只读取本仓库公开 Release，校验 `Video.Downloader.apk` 的名称、SHA-256 与大小后调用 `AppBridge.downloadUpdate()`；原生侧再次校验 URL、大小、摘要、包名、versionName/versionCode 与签名，任一不符即拒绝安装。Hentai-Park 的软件更新使用它自己的 Rust 更新链与 `AppInstaller`，两边最终升级的是同一个合并 APK，无法分别安装两个上游 APK。
+
 ## 补丁冲突与适配
 
 `prepare-build.sh` 每次都先删除 `.build/hentai-park`，再从子模块重建，所以手工修改生成目录不会保存。
@@ -303,6 +305,7 @@ video-downloader 子模块指针会随工作流更新；`prepare-build.sh` 直�
 - 更新检查仍指向本仓库公开 Releases，只接受 `Video.Downloader.apk`，并保留 semver、摘要、versionCode 与签名一致性校验。
 - 原页面、logo 与启动图标必须继续来自 video-downloader 子模块，补丁 `0006` 只做转场叠加层注入。
 - 页面不得出现暴露口令的可见标签；转场前必须收起键盘并覆盖全屏。
+- 外壳更新与 Hentai-Park 更新必须继续指向本仓库 Release，且保留摘要、版本、包名与签名校验。
 - Hentai-Park 内部界面品牌不替换；`LICENSE`、`docs/licenses/` 与 AGPL/署名声明不被移除。
 
 ## 清理与回退

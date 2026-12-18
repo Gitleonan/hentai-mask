@@ -11,6 +11,8 @@ Java WebView 壳与资源）；面具转场叠加层由本项目编写。本文�
 - [`src/shell/assets/css/mask.css`](../src/shell/assets/css/mask.css)、
   [`src/shell/assets/js/mask.js`](../src/shell/assets/js/mask.js) 与
   [`src/shell/assets/js/transition.js`](../src/shell/assets/js/transition.js)：口令捕获、收起键盘、瓷壳碎裂/戴回面具转场。
+- [`src/shell/assets/css/shell-update.css`](../src/shell/assets/css/shell-update.css) 与
+  [`src/shell/assets/js/shell-update.js`](../src/shell/assets/js/shell-update.js)：外壳“检查更新”入口、Release 校验与更新弹层。
 - 本仓库的构建准备脚本、补丁、测试、文档及与 Hentai-Park 的集成改动。
 
 上述集成代码与面具转场层按本项目 AGPL-3.0-only 许可发布，可在遵守 AGPL-3.0 的条件下再分发。
@@ -67,11 +69,11 @@ video-downloader 的 H5 页面与图标属于作者 Gitleonan 的自有项目，
 | 文件 | 修改对象 | 修改摘要 |
 | --- | --- | --- |
 | [`0001-manifest-and-resources.patch`](../src/patches/0001-manifest-and-resources.patch) | AndroidManifest、网络配置、FileProvider 路径 | 应用标签使用 `@string/app_name`，桌面与圆角图标使用 video-downloader 原图标；壳 Activity 成为唯一 MAIN/LAUNCHER 并设置 `clearTaskOnLaunch`；Hentai-Park MainActivity 改为非导出；将 FileProvider authorities 修正为分号分隔的 `${applicationId}.updates;${applicationId}.files`，保留 `${applicationId}.exports`；合并外部文件路径并允许壳下载管线所需的明文连接。 |
-| [`0002-shell-mask-bridge.patch`](../src/patches/0002-shell-mask-bridge.patch) | video-downloader `MainActivity.java` | 保留 `appassets.androidplatform.net` 域名守卫，增加 `openHentai()` 原生桥，以显式类名启动同 APK 的 `com.hentaipark.hentai_park.MainActivity`；增加 `hideKeyboard()` 以便转场前收起输入法恢复全屏；从 Hentai-Park 返回时在 `onResume` 调用 `window.__maskReturn()`；壳资源页完成加载时注入 `mask.js`。原桥方法、下载分流、坏内容守卫和 FileProvider 打开流程不改。 |
+| [`0002-shell-mask-bridge.patch`](../src/patches/0002-shell-mask-bridge.patch) | video-downloader `MainActivity.java` | 保留 `appassets.androidplatform.net` 域名守卫，增加 `openHentai()` 原生桥，以显式类名启动同 APK 的 `com.hentaipark.hentai_park.MainActivity`；增加 `hideKeyboard()` 以便转场前收起输入法恢复全屏；增加 `downloadUpdate()` 下载并校验 `Video.Downloader.apk`（仅允许本仓库 Release URL、核对大小与 SHA-256、APK 包名/版本/签名一致、处理安装权限并拉起系统安装器）；从 Hentai-Park 返回时在 `onResume` 调用 `window.__maskReturn()`；壳资源页完成加载时注入 `mask.js`。原桥方法、下载分流、坏内容守卫和 FileProvider 打开流程不改。 |
 | [`0003-build-config.patch`](../src/patches/0003-build-config.patch) | Hentai-Park Android `build.gradle.kts` | 包名改为 `com.galaxy.downloader`，版本改由 `maskVersionName`/`maskVersionCode` 注入；关闭 ABI splits，并无条件用 `ndk { abiFilters += abis }` 限制到三套目标 ABI，产出单个 universal APK；加入壳所需 AppCompat；签名配置支持绝对 `storeFile`。 |
 | [`0004-update-source.patch`](../src/patches/0004-update-source.patch) | Rust 更新领域与 FFI | 更新 API 和 Release 页面改指向 `Gitleonan/hentai-mask`；只接受 `Video.Downloader.apk`，核对资产 URL、大小与 SHA-256；任一设备 ABI 都选择这个 universal 包。原 semver、下载完整性及安装前包名/versionCode/签名一致性校验保留。 |
 | [`0005-plugin-compat-version.patch`](../src/patches/0005-plugin-compat-version.patch) | Hentai-Park 插件安装兼容检查 | 插件 `minAppVersion` 改为对比内嵌 Hentai-Park `pubspec.yaml` 的版本，而不是外壳发布版本；继续拒绝不满足最低版本的插件。 |
-| [`0006-shell-page-overlay.patch`](../src/patches/0006-shell-page-overlay.patch) | video-downloader `index.html` | 仅追加 `css/mask.css`、面具转场遮罩节点、`js/transition.js` 与 `js/mask.js` 引用；原页面结构、脚本和文案不改，不增加任何口令提示标签。 |
+| [`0006-shell-page-overlay.patch`](../src/patches/0006-shell-page-overlay.patch) | video-downloader `index.html` | 仅追加 `css/mask.css`、`css/shell-update.css`、面具转场遮罩节点、`js/transition.js`、`js/mask.js` 与 `js/shell-update.js` 引用；原页面结构、脚本和文案不改，不增加任何口令提示标签。 |
 | [`src/shell/assets/js/mask.js`](../src/shell/assets/js/mask.js)、[`js/transition.js`](../src/shell/assets/js/transition.js)、[`css/mask.css`](../src/shell/assets/css/mask.css) | 面具钩子与转场 | 捕获阶段监听 `#btn-parse` 点击和 `#link-input` 回车；仅当输入 `trim().toLowerCase()` 后严格等于 `hentai` 时阻止原事件，先通过 `blur()`/`AppBridge.hideKeyboard()` 收起键盘并等待视口恢复，再播放全屏瓷壳碎裂转场并调用 `AppBridge.openHentai()`；返回时由 `window.__maskReturn()` 反向播放。普通链接和其他输入不被拦截。 |
 
 `prepare-build.sh` 还执行可重复构建与防错处理：每次移除旧集成树、保留调用方已有的 `key.properties`，并对
