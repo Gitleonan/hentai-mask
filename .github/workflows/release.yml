@@ -94,7 +94,7 @@ jobs:
         run: bash src/scripts/prepare-build.sh
 
       - name: 运行无 Android SDK 自测
-        run: node --test tests/
+        run: node --test tests/*.test.mjs
 
       - name: 写入发布签名配置
         env:

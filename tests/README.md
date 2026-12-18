@@ -10,7 +10,7 @@ git submodule update --init --recursive
 
 ```bash
 bash src/scripts/prepare-build.sh
-node --test tests/
+node --test tests/*.test.mjs
 ```
 
 也可以单独做语法检查：

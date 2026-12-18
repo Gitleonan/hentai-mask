@@ -100,7 +100,7 @@ git submodule status
 node src/shell/tools/generate-icons.mjs
 git diff --exit-code -- src/shell/res
 bash src/scripts/prepare-build.sh
-node --test tests/
+node --test tests/*.test.mjs
 ```
 
 图标生成脚本不依赖第三方包，并用固定坐标与配色输出确定性 PNG。在干净工作区重跑后必须没有 diff，证明
@@ -144,7 +144,7 @@ gh run watch <run-id> --repo Gitleonan/hentai-mask
 
 - `prepare-build.sh` 是否能在当前子模块提交上无冲突应用全部补丁，并确认 H5/图标完全来自 `src/shell/`、
   video-downloader 的 assets 与图标未进入集成树、FileProvider authorities 使用分号。
-- `node --test tests/` 的页面逻辑、交互、图标、原创性、构建树与准备脚本自测是否全部通过。
+- `node --test tests/*.test.mjs` 的页面逻辑、交互、图标、原创性、构建树与准备脚本自测是否全部通过。
 - Gradle 是否生成签名后的 universal APK。
 - `apksigner` 是否显示 v2/v3 签名验证成功。
 - `aapt` badging 中的标签、包名、版本、`versionCode` 是否正确，并确认 `native-code` 集合恰好是
@@ -168,7 +168,7 @@ git push origin v0.1.0
 [`release.yml`](../.github/workflows/release.yml) 将按以下顺序工作：
 
 1. `build` 校验标签，安装固定版本的 Node、Java、Gradle、Rust 目标和 Android SDK。
-2. 运行 `prepare-build.sh` 与 `node --test tests/`，再用四个 Secrets 生成临时签名配置。
+2. 运行 `prepare-build.sh` 与 `node --test tests/*.test.mjs`，再用四个 Secrets 生成临时签名配置。
 3. 安装 Web 依赖并执行 Android `:app:assembleRelease`。
 4. 把 APK 复制为 `dist/Video Downloader.apk`，运行 `apksigner` 与 badging 校验，上传 7 天有效的构建工件。
 5. 无条件清理签名材料和 `key.properties`。
@@ -240,7 +240,7 @@ video-downloader 子模块指针会随工作流更新，但就 APK 内容而言�
    gh pr checkout <pr-number> --repo Gitleonan/hentai-mask
    git submodule update --init --recursive
    bash src/scripts/prepare-build.sh
-   node --test tests/
+   node --test tests/*.test.mjs
    ```
 
 3. 若 `prepare-build.sh` 报告“补丁应用失败”，按下一节适配，而不是绕过失败。
@@ -301,7 +301,7 @@ https://downloader-api.bhwa233.com/api/parse?url=
 3. 不得直接修改 `src/upstream/` 子模块工作区。所有可复现变更都必须落在主仓库的补丁或 overlay 中。
 4. 如果新 upstream 改变了接口或目录，先更新补丁，再同步更新 `tests/` 中的结构断言，而不是删除关键断言。
 5. 从空 `.build` 开始重复运行 `bash src/scripts/prepare-build.sh`，确认输出与第一次一致；随后运行
-   `node --test tests/` 和 PR 分支的 `release.yml` 手动构建。
+   `node --test tests/*.test.mjs` 和 PR 分支的 `release.yml` 手动构建。
 6. 在 PR 说明中写清上游变化、补丁调整、仍保留的安全约束，以及哪些真机项目尚待确认。
 
 适配时必须继续保留以下边界：

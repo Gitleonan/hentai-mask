@@ -203,7 +203,7 @@ API 和下载资产。
 ```bash
 git submodule update --init --recursive
 bash src/scripts/prepare-build.sh
-node --test tests/
+node --test tests/*.test.mjs
 ```
 
 自测覆盖页面纯逻辑与伪 DOM 交互、面具触发、静态资源离线自包含、图标尺寸与生成确定性、构建树来源、FileProvider 分号
