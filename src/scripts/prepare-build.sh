@@ -96,7 +96,7 @@ if grep -Fq 'if (abis.size == 1)' "$GRADLE_FILE"; then
   fail "打包 ABI 必须无条件限制到 abis，不能依赖默认三目标之外的依赖自身 ABI 库"
 fi
 assert_grep "$BUILD/native/park-ffi/src/source_service/updates.rs" 'https://api.github.com/repos/Gitleonan/hentai-mask/releases/latest'
-assert_grep "$BUILD/native/park-domain/src/updates.rs" 'Video Downloader.apk'
+assert_grep "$BUILD/native/park-domain/src/updates.rs" 'Video.Downloader.apk'
 for rel in assets/index.html assets/css/style.css assets/js/app.js assets/js/core.js assets/js/mask.js \
   res/mipmap-anydpi-v26/ic_launcher.xml res/mipmap-anydpi-v26/ic_launcher_round.xml \
   res/drawable/shell_icon_foreground.xml res/values/colors.xml \

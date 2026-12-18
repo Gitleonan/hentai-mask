@@ -17,7 +17,7 @@
 
 -const GITHUB: &str = "https://github.com/twobirdsfly/Hentai-Park/releases";
 +const GITHUB: &str = "https://github.com/Gitleonan/hentai-mask/releases";
-+const APK_NAME: &str = "Video Downloader.apk";
++const APK_NAME: &str = "Video.Downloader.apk";
  #[derive(Debug)]
  pub struct InvalidRelease;
  #[derive(Clone)]
@@ -60,8 +60,8 @@
              return None;
          }
 -        let url = format!("{GITHUB}/download/{tag}/{name}");
-+        // GitHub 的 browser_download_url 会把文件名中的空格编码为 %20。
-+        let url = format!("{GITHUB}/download/{tag}/Video%20Downloader.apk");
++        // GitHub Release 会把资产名中的空格规范化为点，此处与发布资产名保持一致。
++        let url = format!("{GITHUB}/download/{tag}/{APK_NAME}");
          let size = row["size"]
              .as_u64()
              .filter(|v| (1..=2_147_483_648).contains(v))?;

@@ -104,7 +104,7 @@ git tag -a v0.1.0 -m "Video Downloader v0.1.0"
 git push origin v0.1.0
 ```
 
-GitHub Actions 会自动构建、签名、校验 APK，并把 `Video Downloader.apk` 发布到 Release。应用内更新会检查本仓库的
+GitHub Actions 会自动构建、签名、校验 APK，并把 `Video.Downloader.apk` 发布到 Release（GitHub 会把文件名中的空格规范化为点）。应用内更新会检查本仓库的
 最新 Release；仓库保持公开、并配置好四个签名 Secrets 才能正常使用，详见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ## 给 AI 协作者的项目速览
@@ -119,7 +119,7 @@ GitHub Actions 会自动构建、签名、校验 APK，并把 `Video Downloader.
 - 面具触发：`src/shell/assets/js/mask.js` 拦截输入框严格等于 `hentai` 的点击/回车，调用原生桥 `openHentai()`；
   原生桥在 `src/patches/0002-shell-mask-bridge.patch` 中注入。
 - 版本与 Release：标签 `vX.Y.Z` → `versionName=X.Y.Z`、`versionCode=X*10000+Y*100+Z`；资产固定为
-  `Video Downloader.apk`；应用内更新源指向本仓库 Releases（补丁 `0004`）。
+  `Video.Downloader.apk`；应用内更新源指向本仓库 Releases（补丁 `0004`）。
 
 **目录地图**
 

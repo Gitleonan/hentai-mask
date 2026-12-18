@@ -8,7 +8,7 @@
 - 仓库：`Gitleonan/hentai-mask`
 - 包名：`com.galaxy.downloader`
 - 桌面标签：`Video Downloader`
-- Release 资产：`Video Downloader.apk`
+- Release 资产：`Video.Downloader.apk`（GitHub Release 会把文件名中的空格规范化为点，应用内更新按这个名称匹配）
 - 标签：`vX.Y.Z`，`Y`、`Z` 为 `0`–`99`，不能有前导零
 - `versionName`：`X.Y.Z`
 - `versionCode`：`X * 10000 + Y * 100 + Z`
@@ -170,7 +170,7 @@ git push origin v0.1.0
 1. `build` 校验标签，安装固定版本的 Node、Java、Gradle、Rust 目标和 Android SDK。
 2. 运行 `prepare-build.sh` 与 `node --test tests/*.test.mjs`，再用四个 Secrets 生成临时签名配置。
 3. 安装 Web 依赖并执行 Android `:app:assembleRelease`。
-4. 把 APK 复制为 `dist/Video Downloader.apk`，运行 `apksigner` 与 badging 校验，上传 7 天有效的构建工件。
+4. 把 APK 复制为 `dist/Video.Downloader.apk`，运行 `apksigner` 与 badging 校验，上传 7 天有效的构建工件。
 5. 无条件清理签名材料和 `key.properties`。
 6. 仅在标签事件运行 `publish`：用独立、无 Secrets 的 `contents: write` 任务创建或更新 GitHub Release 并上传唯一 APK 资产。
 
@@ -188,20 +188,20 @@ gh release view v0.1.0 \
 curl -fsSL https://api.github.com/repos/Gitleonan/hentai-mask/releases/latest
 ```
 
-响应中应包含正式标签与名为 `Video Downloader.apk` 的资产。再下载一次做独立校验：
+响应中应包含正式标签与名为 `Video.Downloader.apk` 的资产。再下载一次做独立校验：
 
 ```bash
 release_dir="$(mktemp -d)"
 gh release download v0.1.0 \
   --repo Gitleonan/hentai-mask \
-  --pattern "Video Downloader.apk" \
+  --pattern "Video.Downloader.apk" \
   --dir "$release_dir"
 
 build_tools="$ANDROID_HOME/build-tools/36.0.0"
 "$build_tools/apksigner" verify --verbose --print-certs \
-  "$release_dir/Video Downloader.apk"
+  "$release_dir/Video.Downloader.apk"
 "$build_tools/aapt" dump badging \
-  "$release_dir/Video Downloader.apk" | sed -n '1,20p'
+  "$release_dir/Video.Downloader.apk" | sed -n '1,20p'
 ```
 
 预期标签为 `Video Downloader`，包名为 `com.galaxy.downloader`，版本与标签一致，`native-code` 恰好列出
@@ -314,7 +314,7 @@ https://downloader-api.bhwa233.com/api/parse?url=
   `${applicationId}.updates;${applicationId}.files`，另保留 `${applicationId}.exports`，不得退回复合
   authority 使用的逗号写法。
 - ABI 必须无条件用 `ndk { abiFilters += abis }` 限制到三目标；发布校验要求 APK 的 native ABI 集合精确相等。
-- 更新检查仍指向本仓库公开 Releases，只接受 `Video Downloader.apk`，并保留 semver、摘要、versionCode 与签名一致性校验。
+- 更新检查仍指向本仓库公开 Releases，只接受 `Video.Downloader.apk`，并保留 semver、摘要、versionCode 与签名一致性校验。
 - H5 页面、脚本与图标必须继续来自 `src/shell/`，不得重新复制 video-downloader 的 assets 或图标素材。
 - Hentai-Park 内部界面品牌不替换；`LICENSE`、`docs/licenses/` 与 AGPL/署名声明不被移除。
 

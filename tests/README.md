@@ -40,7 +40,7 @@ node src/shell/tools/generate-icons.mjs
 - `tests/mask.test.mjs`：验证 `src/shell/assets/js/mask.js` 的触发规则（`hentai`、大小写、首尾空白、普通链接、点击解析、回车、非 `hentai` 不触发、缺少原生桥时不拦截）。
 - `tests/app.test.mjs`：用轻量伪 DOM 验证新页面交互：版本/主题与系统栏同步、剪贴板与目录、面具入口、视频/图文解析、任务岛真实事件与取消继续、备用地址重试、实况串行队列、历史记录、HLS 处理与错误提示。
 - `tests/shell-page.test.mjs`：验证自有 H5/图标离线自包含、无外链资源、与 video-downloader 素材不同、图标尺寸与自适应配置齐全、图标生成脚本可重复生成一致 PNG。
-- `tests/build-tree.test.mjs`：验证 `.build/hentai-park` 的关键结构（唯一 LAUNCHER、`clearTaskOnLaunch`、应用名、自有 H5 与图标、FileProvider 分号 authorities、壳硬性约束、更新地址与 `Video Downloader.apk` 校验、universal APK 配置与三 ABI 打包过滤、插件兼容版本、上游内部品牌未改动）。
+- `tests/build-tree.test.mjs`：验证 `.build/hentai-park` 的关键结构（唯一 LAUNCHER、`clearTaskOnLaunch`、应用名、自有 H5 与图标、FileProvider 分号 authorities、壳硬性约束、更新地址与 `Video.Downloader.apk` 校验、universal APK 配置与三 ABI 打包过滤、插件兼容版本、上游内部品牌未改动）。
 - `tests/prepare.test.mjs`：验证补丁失败时非零退出，以及准备脚本可重复运行并保留已写入的 `key.properties`。
 
 说明：本机无需安装 JDK、Gradle 或 Android SDK；完整 APK 编译与签名由 GitHub Actions 验证。自测只在 `tests/` 与 `src/` 内运行，不修改上游子模块。新页面不包含小红书笔记页直抓/离屏 WebView 水合等平台特化兜底，相关简化边界以仓库文档为准。

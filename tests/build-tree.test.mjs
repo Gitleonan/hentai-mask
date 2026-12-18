@@ -259,7 +259,7 @@ test('Gradle 配置：applicationId、版本属性、universal APK、签名与 a
   assert.match(gradle, /jniLibs\.directories\.add\(/);
 });
 
-test('自动更新指向 hentai-mask，接受并校验 Video Downloader.apk', () => {
+test('自动更新指向 hentai-mask，接受并校验 Video.Downloader.apk', () => {
   const ffi = read('native/park-ffi/src/source_service/updates.rs');
   assert.match(ffi, /const LATEST: &str = "https:\/\/api\.github\.com\/repos\/Gitleonan\/hentai-mask\/releases\/latest";/);
   assert.doesNotMatch(ffi, /twobirdsfly/);
@@ -269,11 +269,11 @@ test('自动更新指向 hentai-mask，接受并校验 Video Downloader.apk', ()
 
   const domain = read('native/park-domain/src/updates.rs');
   assert.match(domain, /const GITHUB: &str = "https:\/\/github\.com\/Gitleonan\/hentai-mask\/releases";/);
-  assert.match(domain, /const APK_NAME: &str = "Video Downloader\.apk";/);
+  assert.match(domain, /const APK_NAME: &str = "Video\.Downloader\.apk";/);
   assert.doesNotMatch(domain, /twobirdsfly/);
   assert.doesNotMatch(domain, /HentaiPark-\{version\}/);
   assert.match(domain, /if name != APK_NAME\s*\{\s*return None;/);
-  assert.match(domain, /Video%20Downloader\.apk/);
+  assert.match(domain, /format!\("\{GITHUB\}\/download\/\{tag\}\/\{APK_NAME\}"\)/);
   assert.match(domain, /row\["browser_download_url"\] != url/);
   assert.match(domain, /strip_prefix\("sha256:"\)/);
   assert.match(domain, /sha256\.len\(\) != 64/);
