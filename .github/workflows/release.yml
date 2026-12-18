@@ -1,0 +1,253 @@
+name: 发布 Android APK
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '仅构建验证的版本号（如 0.1.0 或 v0.1.0），不创建 Release'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      code: ${{ steps.meta.outputs.code }}
+      publish: ${{ steps.meta.outputs.publish }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: 校验标签或版本号
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            tag="$REF_NAME"
+            publish=true
+          else
+            raw="${INPUT_VERSION#v}"
+            tag="v$raw"
+            publish=false
+          fi
+          if ! [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
+            echo "非法版本：$tag（要求 vX.Y.Z，X/Y/Z 为数字且 Y/Z <= 99）" >&2
+            exit 1
+          fi
+          version="${tag#v}"
+          IFS=. read -r major minor patch <<< "$version"
+          code=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "CODE=$code" >> "$GITHUB_ENV"
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "code=$code"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+          echo "版本：$version，versionCode：$code，发布：$publish"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: src/upstream/hentai-park/clients/web/.nvmrc
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: 安装 Android 构建依赖
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          sdk="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          "$sdk" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          npm install --global pnpm@10.33.2
+
+      - name: 准备集成构建树
+        run: bash src/scripts/prepare-build.sh
+
+      - name: 运行无 Android SDK 自测
+        run: node --test tests/
+
+      - name: 写入发布签名配置
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "缺少仓库 Secret：$name" >&2
+              exit 1
+            fi
+          done
+          umask 077
+          mkdir -p .build/signing .build/hentai-park/android
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > .build/signing/release.jks
+          python3 - <<'PY'
+          import os
+          import pathlib
+
+
+          def escape(value: str) -> str:
+              return value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+
+
+          store_file = str(pathlib.Path(".build/signing/release.jks").resolve())
+          props = [
+              ("storeFile", store_file),
+              ("storePassword", os.environ["ANDROID_KEYSTORE_PASSWORD"]),
+              ("keyAlias", os.environ["ANDROID_KEY_ALIAS"]),
+              ("keyPassword", os.environ["ANDROID_KEY_PASSWORD"]),
+          ]
+          pathlib.Path(".build/hentai-park/android/key.properties").write_text(
+              "".join(f"{k}={escape(v)}\n" for k, v in props),
+              encoding="utf-8",
+          )
+          PY
+
+      - name: 编译 Android Release APK
+        run: |
+          set -euo pipefail
+          (cd .build/hentai-park && pnpm --dir clients/web install --frozen-lockfile)
+          gradle -p .build/hentai-park/clients/android :app:assembleRelease \
+            -PmaskVersionName="$VERSION" -PmaskVersionCode="$CODE" \
+            --max-workers=2 --no-daemon
+
+      - name: 复制并校验 APK
+        run: |
+          set -euo pipefail
+          src_apk=".build/hentai-park/clients/android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$src_apk" ]; then
+            echo "未找到 APK：$src_apk" >&2
+            find .build/hentai-park/clients/android/app/build/outputs/apk -type f 2>/dev/null || true
+            exit 1
+          fi
+          mkdir -p dist
+          apk="dist/Video Downloader.apk"
+          cp "$src_apk" "$apk"
+
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          aapt="$build_tools/aapt"
+          [ -x "$aapt" ] || aapt="$build_tools/aapt2"
+
+          echo "== 签名校验 =="
+          verify_out="$("$build_tools/apksigner" verify --verbose --print-certs "$apk")"
+          printf '%s\n' "$verify_out"
+          if ! printf '%s\n' "$verify_out" | grep -qE 'Verified using v[23] scheme.*: true'; then
+            echo "APK 未通过 v2/v3 签名校验" >&2
+            exit 1
+          fi
+
+          echo "== badging 校验 =="
+          badging="$("$aapt" dump badging "$apk")"
+          printf '%s\n' "$badging" | head -20
+          printf '%s\n' "$badging" | grep -Fxq "application-label:'Video Downloader'" || {
+            echo "application-label 不是 Video Downloader" >&2
+            exit 1
+          }
+          printf '%s\n' "$badging" | grep -qE "^package: name='com\.galaxy\.downloader' versionCode='${CODE}' versionName='${VERSION}'" || {
+            echo "package 或版本信息不匹配（期望 com.galaxy.downloader / ${CODE} / ${VERSION}）" >&2
+            exit 1
+          }
+          native_line="$(printf '%s\n' "$badging" | grep -E '^native-code:' | head -1 || true)"
+          if [ -z "$native_line" ]; then
+            echo "APK 缺少 native-code 信息" >&2
+            exit 1
+          fi
+          native_abis="$(printf '%s\n' "$native_line" | grep -oE "'[^']+'" | tr -d "'" | LC_ALL=C sort -u | paste -sd ' ' - || true)"
+          expected_abis="$(printf '%s\n' arm64-v8a armeabi-v7a x86_64 | LC_ALL=C sort | paste -sd ' ' -)"
+          if [ "$native_abis" != "$expected_abis" ]; then
+            echo "APK ABI 集合不符：期望 [$expected_abis]，实际 [$native_abis]" >&2
+            exit 1
+          fi
+
+          sha256="$(sha256sum "$apk" | awk '{print $1}')"
+          echo "SHA-256: $sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-downloader-apk
+          path: dist/Video Downloader.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: 清理签名材料
+        if: always()
+        run: |
+          rm -f .build/hentai-park/android/key.properties
+          rm -rf .build/signing
+
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: video-downloader-apk
+          path: dist
+
+      - name: 创建 GitHub Release 并上传 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          CODE: ${{ needs.build.outputs.code }}
+        run: |
+          set -euo pipefail
+          apk="dist/Video Downloader.apk"
+          test -f "$apk"
+          sha256="$(sha256sum "$apk" | awk '{print $1}')"
+          cat > release-notes.md <<EOF
+          ## Video Downloader ${VERSION}
+
+          - versionName: \`${VERSION}\`
+          - versionCode: \`${CODE}\`
+          - 文件: \`Video Downloader.apk\`
+          - SHA-256: \`${sha256}\`
+
+          由标签 \`${TAG}\` 自动构建并签名的 universal Android APK（arm64-v8a / armeabi-v7a / x86_64）。
+
+          衍生自 [Gitleonan/video-downloader](https://github.com/Gitleonan/video-downloader) 与 [twobirdsfly/Hentai-Park](https://github.com/twobirdsfly/Hentai-Park)，按 AGPL-3.0 发布。
+          EOF
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$apk" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --title "Video Downloader $TAG" --notes-file release-notes.md --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$apk" --title "Video Downloader $TAG" --notes-file release-notes.md --verify-tag --repo "$GITHUB_REPOSITORY"
+          fi

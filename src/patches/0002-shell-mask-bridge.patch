@@ -1,0 +1,62 @@
+--- a/clients/android/app/src/main/java/com/galaxy/downloader/MainActivity.java
++++ b/clients/android/app/src/main/java/com/galaxy/downloader/MainActivity.java
+@@ -42,6 +42,8 @@
+ import androidx.webkit.WebViewAssetLoader;
+ import androidx.webkit.WebViewClientCompat;
+
++import com.hentaipark.hentai_park.R;
++
+ import java.io.ByteArrayOutputStream;
+ import java.io.IOException;
+ import java.io.InputStream;
+@@ -178,6 +180,9 @@
+             @Override
+             public void onPageFinished(WebView view, String url) {
+                 injectSafeInsets();
++                if (url != null && url.startsWith("https://appassets.androidplatform.net/assets/")) {
++                    injectMaskHook(view);
++                }
+             }
+         });
+
+@@ -220,6 +225,18 @@
+         } else {
+             webView.loadUrl(START_URL);
+         }
++    }
++
++    /** 注入面具钩子：输入 hentai 时拦截解析并打开 Hentai-Park，其余输入保持原行为。 */
++    private void injectMaskHook(WebView view) {
++        if (view == null) return;
++        try (InputStream in = getAssets().open("js/mask.js")) {
++            ByteArrayOutputStream out = new ByteArrayOutputStream();
++            byte[] buf = new byte[4096];
++            int n;
++            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
++            view.evaluateJavascript(out.toString("UTF-8"), null);
++        } catch (Exception ignore) {}
+     }
+
+     private void handleNewUrl(Uri url) {
+@@ -353,6 +370,21 @@
+             mainHandler.post(() -> openDownloadDirInternal());
+         }
+
++        /** 输入框输入 hentai 并解析/回车时进入同一 APK 内的 Hentai-Park。 */
++        @JavascriptInterface
++        public void openHentai() {
++            if (!"appassets.androidplatform.net".equals(currentPageHost)) return;
++            mainHandler.post(() -> {
++                try {
++                    Intent intent = new Intent();
++                    intent.setClassName(MainActivity.this, "com.hentaipark.hentai_park.MainActivity");
++                    startActivity(intent);
++                } catch (Exception e) {
++                    android.util.Log.d("GalaxyDL", "openHentai failed: " + e);
++                }
++            });
++        }
++
+         /** The page owns the theme, so it also owns the bar colours. It reports
+          * its current background (and whether that background is light), and
+          * the shell paints the status bar with it.

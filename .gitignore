@@ -1,0 +1,16 @@
+# 集成构建树与发布产物
+.build/
+dist/
+
+# 团队运行状态
+.agents/
+
+# 签名材料与本地配置（绝不进入 Git）
+local.properties
+key.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+.DS_Store

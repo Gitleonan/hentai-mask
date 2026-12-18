@@ -1,0 +1,6 @@
+[submodule "src/upstream/video-downloader"]
+	path = src/upstream/video-downloader
+	url = https://github.com/Gitleonan/video-downloader.git
+[submodule "src/upstream/hentai-park"]
+	path = src/upstream/hentai-park
+	url = https://github.com/twobirdsfly/Hentai-Park.git

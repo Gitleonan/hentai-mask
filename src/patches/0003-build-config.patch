@@ -1,0 +1,78 @@
+--- a/clients/android/app/build.gradle.kts
++++ b/clients/android/app/build.gradle.kts
+@@ -1,4 +1,3 @@
+-import com.android.build.api.variant.FilterConfiguration
+ import java.util.Properties
+ import java.net.URI
+ import java.security.MessageDigest
+@@ -9,15 +8,14 @@
+ }
+
+ val repo = rootDir.resolve("../..").canonicalFile
+-val packageVersion = Regex("""(?m)^version: ([^+\s]+)\+(\d+)""")
+-    .find(repo.resolve("pubspec.yaml").readText())!!.groupValues
++val maskVersionName = providers.gradleProperty("maskVersionName").orElse("0.1.0").get()
++val maskVersionCode = providers.gradleProperty("maskVersionCode").orElse("100").get().toInt()
+ val generated = layout.buildDirectory.dir("generated/park")
+ val runtimeAssets = layout.buildDirectory.dir("generated/sourceAssets")
+ val secureStorage = layout.buildDirectory.dir("generated/secureStorage")
+ val targets = providers.gradleProperty("parkAbis").orElse("armeabi-v7a,arm64-v8a,x86_64")
+ val abis = targets.get().split(',')
+-val releaseCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 4)
+-require(abis.isNotEmpty() && abis.distinct() == abis && abis.all(releaseCodes::containsKey))
++require(abis.isNotEmpty() && abis.distinct() == abis && abis.all { it in setOf("armeabi-v7a", "arm64-v8a", "x86_64") })
+ val signingFile = repo.resolve("android/key.properties")
+
+ android {
+@@ -30,23 +28,20 @@
+     compileSdk = 36
+     ndkVersion = "28.2.13676358"
+     defaultConfig {
+-        applicationId = "com.hentaipark.hentai_park"
++        applicationId = "com.galaxy.downloader"
+         minSdk = 24
+         targetSdk = 36
+-        versionCode = packageVersion[2].toInt()
+-        versionName = packageVersion[1]
+-        if (abis.size == 1) ndk { abiFilters += abis }
++        versionCode = maskVersionCode
++        versionName = maskVersionName
++        ndk { abiFilters += abis }
+     }
+-    splits.abi {
+-        isEnable = abis.size > 1
+-        reset()
+-        include(*abis.toTypedArray())
+-        isUniversalApk = false
+-    }
+     if (signingFile.isFile) {
+         val keys = Properties().apply { signingFile.inputStream().use(::load) }
++        val configuredStore = java.io.File(keys.getProperty("storeFile"))
++        val keyStore = if (configuredStore.isAbsolute) configuredStore
++            else signingFile.parentFile.resolve("app").resolve(configuredStore)
+         val official = signingConfigs.create("official") {
+-            storeFile = signingFile.parentFile.resolve("app").resolve(keys.getProperty("storeFile"))
++            storeFile = keyStore
+             storePassword = keys.getProperty("storePassword")
+             keyAlias = keys.getProperty("keyAlias")
+             keyPassword = keys.getProperty("keyPassword")
+@@ -70,13 +65,6 @@
+         assets.srcDir(layout.buildDirectory.dir("generated/contentAssets").get().asFile)
+     }
+ }
+-androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+-    variant.outputs.forEach { output ->
+-        val abi = output.filters.singleOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
+-            ?.identifier ?: abis.single()
+-        output.versionCode.set(releaseCodes.getValue(abi) * 1000 + packageVersion[2].toInt())
+-    }
+-}
+ val ndkDir = androidComponents.sdkComponents.ndkDirectory
+ val buildCore by tasks.registering(Exec::class) {
+     inputs.files(repo.resolve("Cargo.toml"), repo.resolve("Cargo.lock"), repo.resolve("tools/build_android_core.py"))
+@@ -164,4 +152,5 @@
+     implementation("androidx.media3:media3-exoplayer-hls:1.9.2")
+     implementation("androidx.media3:media3-ui:1.9.2")
+     implementation("androidx.webkit:webkit:1.14.0")
++    implementation("androidx.appcompat:appcompat:1.7.0")
+ }

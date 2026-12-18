@@ -1,0 +1,67 @@
+--- a/native/park-ffi/src/source_service/updates.rs
++++ b/native/park-ffi/src/source_service/updates.rs
+@@ -4,7 +4,7 @@
+ use sha2::{Digest, Sha256};
+ use std::{fs, io::Write};
+
+-const LATEST: &str = "https://api.github.com/repos/twobirdsfly/Hentai-Park/releases/latest";
++const LATEST: &str = "https://api.github.com/repos/Gitleonan/hentai-mask/releases/latest";
+ #[derive(Object)]
+ pub struct AppRelease {
+     release: Release,
+--- a/native/park-domain/src/updates.rs
++++ b/native/park-domain/src/updates.rs
+@@ -1,7 +1,8 @@
+ use semver::Version;
+ use serde_json::Value;
+
+-const GITHUB: &str = "https://github.com/twobirdsfly/Hentai-Park/releases";
++const GITHUB: &str = "https://github.com/Gitleonan/hentai-mask/releases";
++const APK_NAME: &str = "Video Downloader.apk";
+ #[derive(Debug)]
+ pub struct InvalidRelease;
+ #[derive(Clone)]
+@@ -63,16 +64,8 @@
+             assets,
+         }))
+     }
+-    pub fn apk(&self, abis: &[String]) -> Option<&Apk> {
+-        abis.iter()
+-            .map(String::as_str)
+-            .chain(std::iter::once("universal"))
+-            .filter(|abi| matches!(*abi, "arm64-v8a" | "armeabi-v7a" | "x86_64" | "universal"))
+-            .find_map(|abi| {
+-                self.assets
+-                    .iter()
+-                    .find(|a| a.name.ends_with(&format!("-{abi}.apk")))
+-            })
++    pub fn apk(&self, _abis: &[String]) -> Option<&Apk> {
++        self.assets.iter().find(|a| a.name == APK_NAME)
+     }
+     pub fn localized_notes(&self, chinese: bool) -> String {
+         let text = self.notes.replace("\r\n", "\n");
+@@ -94,20 +87,13 @@
+     }
+ }
+ impl Apk {
+-    fn parse(row: &Value, tag: &str, version: &str) -> Option<Self> {
++    fn parse(row: &Value, tag: &str, _version: &str) -> Option<Self> {
+         let name = row["name"].as_str()?;
+-        let tail = name.strip_prefix(&format!("HentaiPark-{version}-"))?;
+-        let (build, abi) = tail.split_once("-android-")?;
+-        if build.is_empty()
+-            || !build.bytes().all(|b| b.is_ascii_digit())
+-            || !matches!(
+-                abi,
+-                "arm64-v8a.apk" | "armeabi-v7a.apk" | "x86_64.apk" | "universal.apk"
+-            )
+-        {
++        if name != APK_NAME {
+             return None;
+         }
+-        let url = format!("{GITHUB}/download/{tag}/{name}");
++        // GitHub 的 browser_download_url 会把文件名中的空格编码为 %20。
++        let url = format!("{GITHUB}/download/{tag}/Video%20Downloader.apk");
+         let size = row["size"]
+             .as_u64()
+             .filter(|v| (1..=2_147_483_648).contains(v))?;

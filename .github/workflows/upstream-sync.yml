@@ -1,0 +1,74 @@
+name: 同步上游子模块
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: 更新子模块到上游默认分支最新提交
+        run: |
+          set -euo pipefail
+          git submodule update --init --remote -- src/upstream/hentai-park src/upstream/video-downloader
+          git submodule status --recursive
+
+      - name: 提交并创建或更新 PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          changed_paths="src/upstream/hentai-park src/upstream/video-downloader"
+          if git diff --quiet -- $changed_paths; then
+            echo "上游子模块无变化，跳过 PR。"
+            exit 0
+          fi
+          git diff --submodule=short -- $changed_paths > upstream-diff.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B chore/upstream-sync
+          git add $changed_paths
+          git commit -m "chore: 同步上游子模块"
+          git push --force origin chore/upstream-sync
+
+          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head chore/upstream-sync --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            echo "已存在打开的 PR #$existing，分支已推送更新。"
+            exit 0
+          fi
+
+          {
+            echo "## 上游子模块同步"
+            echo
+            echo "自动将两个上游子模块更新到各自远程默认分支的最新提交："
+            echo
+            echo '```diff'
+            cat upstream-diff.txt
+            echo '```'
+            echo
+            echo "### 合并前检查"
+            echo
+            echo '- 确认 `src/patches/` 中的补丁仍能应用到新版本（`bash src/scripts/prepare-build.sh` 在补丁失效时会非零退出）。'
+            echo '- 通过 `release.yml` 的 workflow_dispatch 手动触发一次构建验证。'
+            echo '- 上游接口或行为变化时，同步更新 `tests/` 中的结构断言。'
+          } > pr-body.md
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head chore/upstream-sync \
+            --title "chore: 同步上游子模块" --body-file pr-body.md
