@@ -333,16 +333,26 @@ test('Hentai-Park 内部品牌与更新/安装校验逻辑保持原样', () => {
   assert.equal(statSync(join(BUILD, 'docs/licenses')).isDirectory(), true);
 });
 
-test('Hentai-Park 展示站点选择使用底部弹层抽屉，与原版选择弹层一致', () => {
+test('Hentai-Park 展示站点选择使用底部弹层抽屉，弹层宿主在列表外避免关闭卡死', () => {
   const rel = 'clients/android/app/src/main/kotlin/com/hentaipark/hentai_park/HomeShelves.kt';
   const source = read(rel);
-  const block = kotlinBlock(source, 'private fun FeaturedSite(');
+  const trigger = kotlinBlock(source, 'private fun FeaturedSite(');
+  assert.match(trigger, /home\.featuredSheet=sites/);
+  assert.doesNotMatch(trigger, /ModalBottomSheet\(/);
+  assert.doesNotMatch(trigger, /AlertDialog\(/);
+  const block = kotlinBlock(source, 'internal fun FeaturedSiteSheet(');
   assert.match(block, /ModalBottomSheet\(/);
   assert.match(block, /rememberModalBottomSheetState\(skipPartiallyExpanded=true\)/);
   assert.match(block, /R\.drawable\.check_action/);
+  assert.match(block, /dismiss\(\)\s*\n\s*home\.catalog=null/);
   assert.doesNotMatch(block, /AlertDialog\(/);
   assert.doesNotMatch(block, /RadioButton\(/);
   assert.match(source, /import androidx\.compose\.foundation\.selection\.selectable/);
+  const library = read('clients/android/app/src/main/kotlin/com/hentaipark/hentai_park/OfflineLibrary.kt');
+  const host = library.indexOf('shelves.featuredSheet?.let');
+  const list = library.indexOf('LazyColumn(');
+  assert.ok(host !== -1 && list !== -1 && host < list, '站点选择弹层必须宿主在 LazyColumn 之外的顶层组合');
+  assert.match(library, /shelves\.featuredSheet\?\.let \{ sites -> FeaturedSiteSheet\(shelves, prefs, sites\) \{ shelves\.featuredSheet = null \} \}/);
 });
 
 test('插件兼容性对比内嵌 Hentai-Park 真实版本，避免被外壳发布版本号误拒', () => {

@@ -23,18 +23,32 @@
  import androidx.compose.ui.text.font.FontFamily
  import androidx.compose.ui.text.font.FontWeight
  import androidx.compose.ui.text.style.TextOverflow
-@@ -158,6 +165,7 @@
-     }
+@@ -38,6 +45,7 @@
+     val previews = mutableStateMapOf<String,HomeFeed>()
+     var showBlocked by mutableStateOf(false)
+     var translation by mutableStateOf(PageTranslation.Default)
++    var featuredSheet by mutableStateOf<List<JSONObject>?>(null)
  }
  
-+@OptIn(ExperimentalMaterial3Api::class)
+ private fun JSONArray?.names(): List<String> = buildList {
+@@ -160,47 +168,76 @@
+ 
  @Composable
  private fun FeaturedSite(home: HomeShelves, prefs: ReaderPreferences, sites: List<JSONObject>) {
-     var choosing by remember { mutableStateOf(false) }
-@@ -173,14 +181,43 @@
+-    var choosing by remember { mutableStateOf(false) }
+-    var saving by remember { mutableStateOf(false) }
+-    var failed by remember { mutableStateOf(false) }
+-    val context = LocalContext.current
+-    val scope = rememberCoroutineScope()
+-    IconButton(onClick={choosing=true}) {
++    IconButton(onClick={home.featuredSheet=sites}) {
+         Icon(
+             painterResource(R.drawable.tune),
+             prefs.tr("选择展示站点"),
+             tint = MaterialTheme.colorScheme.onSurfaceVariant,
          )
      }
-     if (!choosing) return
+-    if (!choosing) return
 -    AlertDialog(onDismissRequest={if(!saving) choosing=false}, title={Text(prefs.tr("选择展示站点"))}, text={
 -        Column {
 -            if (failed) Text(prefs.tr("保存失败，请重试"))
@@ -43,8 +57,17 @@
 -                    val id = site.getString("key")
 -                    Row(Modifier.fillMaxWidth().clickable(enabled=!saving) {
 -                        saving=true
++}
++
++@OptIn(ExperimentalMaterial3Api::class)
++@Composable
++internal fun FeaturedSiteSheet(home: HomeShelves, prefs: ReaderPreferences, sites: List<JSONObject>, dismiss: () -> Unit) {
++    var saving by remember { mutableStateOf(false) }
++    var failed by remember { mutableStateOf(false) }
++    val context = LocalContext.current
++    val scope = rememberCoroutineScope()
 +    ModalBottomSheet(
-+        onDismissRequest={if(!saving) choosing=false},
++        onDismissRequest={if(!saving) dismiss()},
 +        sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
 +    ) {
 +        val height = LocalConfiguration.current.screenHeightDp.dp
@@ -83,7 +106,13 @@
                          scope.launch {
                              try {
                                  val first = home.catalog.orEmpty().first { it.optString("category") == site.optString("category") }
-@@ -193,14 +230,11 @@
+                                 sourceCall(context,prefs.proxy) { s,r -> s.movePlugin(id,first.getString("key"),false,r) }
+                                 prefs.displayOrder.clear()
++                                dismiss()
+                                 home.catalog=null
+                                 home.revision++
+-                                choosing=false
+                             } catch (e: CancellationException) { throw e }
                              catch (_: Exception) { failed=true }
                              finally { saving=false }
                          }
@@ -101,3 +130,13 @@
  }
  
  @Composable
+--- a/clients/android/app/src/main/kotlin/com/hentaipark/hentai_park/OfflineLibrary.kt
++++ b/clients/android/app/src/main/kotlin/com/hentaipark/hentai_park/OfflineLibrary.kt
+@@ -57,6 +57,7 @@
+     if (confirmHomeTranslation) PageTranslationSheet(prefs, shelves.translation, { confirmHomeTranslation=false }) { shelves.translation=it }
+     var homeScopeSheet by rememberSaveable { mutableStateOf(false) }
+     if (homeScopeSheet) HomeScopeSheet(prefs, homeDomain, { homeDomain = it }) { homeScopeSheet = false }
++    shelves.featuredSheet?.let { sites -> FeaturedSiteSheet(shelves, prefs, sites) { shelves.featuredSheet = null } }
+     val domainStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+     var history by rememberSaveable { mutableStateOf(false) }
+     var globalHistory by rememberSaveable { mutableStateOf(false) }

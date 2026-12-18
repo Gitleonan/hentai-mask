@@ -290,7 +290,7 @@ gh run list --repo Gitleonan/hentai-mask --workflow upstream-sync.yml --limit 5
 - 页面不得出现暴露口令的可见标签；转场前必须收起键盘并覆盖全屏。
 - 外壳更新与 Hentai-Park 更新必须继续指向本仓库 Release，且保留摘要、版本、包名与签名校验。
 - Hentai-Park 内部界面品牌不替换；`LICENSE`、`docs/licenses/` 与 AGPL/署名声明不被移除。
-- Hentai-Park 展示站点选择（补丁 `0007`，`HomeShelves.kt`）保持 `ModalBottomSheet` 底部弹层抽屉，不退回居中 AlertDialog。
+- Hentai-Park 展示站点选择（补丁 `0007`，`HomeShelves.kt`/`OfflineLibrary.kt`）保持 `ModalBottomSheet` 底部弹层抽屉，不退回居中 AlertDialog；弹层必须宿主在 `OfflineLibrary` 顶层而不是 `LazyColumn` item 内，避免关闭或刷新列表时弹窗卡死。
 
 ## 清理与回退
 
