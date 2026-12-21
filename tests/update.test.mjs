@@ -360,7 +360,8 @@ test('发布工作流：自动跟随上游 Release、版本 +1、发布说明仅
   assert.match(syncYml, /git push origin "\$next"/);
   assert.match(syncYml, /gh workflow run release\.yml[\s\S]*--ref "\$next"[\s\S]*-f "version=\$\{next#v\}" -f publish=true/);
   assert.match(syncYml, /chore\/upstream-sync/);
-  assert.match(syncYml, /permissions:\s*\n\s+contents: write\s*\n\s+actions: write/);
+  assert.match(syncYml, /permissions:\s*\n\s+contents: write\s*\n\s+pull-requests: write\s*\n\s+actions: write/);
+  assert.match(syncYml, /git config user\.name "github-actions\[bot\]"[\s\S]*git commit -m "chore: 同步上游 Release（需人工适配）"/);
 
   assert.match(releaseYml, /publish:\s*\n\s+description:/);
   assert.match(releaseYml, /INPUT_PUBLISH/);

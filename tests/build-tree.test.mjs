@@ -359,8 +359,10 @@ test('插件兼容性对比内嵌 Hentai-Park 真实版本，避免被外壳发�
   const install = read('native/park-runtime/src/catalog/install.rs');
   assert.match(install, /fn bundled_release\(\) -> Result<\[u64; 3\], Error>/);
   assert.match(install, /include_str!\("\.\.\/\.\.\/\.\.\/\.\.\/pubspec\.yaml"\)/);
-  assert.match(install, /release\(manifest\["minAppVersion"\][\s\S]*? > bundled_release\(\)\?/);
-  assert.doesNotMatch(install, /> release\(app\)\?/);
+  assert.match(install, /pub fn compatible_manifest\(manifest: &Value, _app: &str, api: u64\)/);
+  assert.match(install, /let current = bundled_release\(\)\?;/);
+  assert.match(install, /current < minimum \|\| maximum\.is_some_and\(\|maximum\| current >= maximum\)/);
+  assert.doesNotMatch(install, /release\(app\)\?/);
 
   const pubspec = read('pubspec.yaml');
   const bundled = pubspec.match(/^version: (\d+\.\d+\.\d+)\+/m)?.[1];

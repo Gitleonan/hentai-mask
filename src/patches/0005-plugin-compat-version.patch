@@ -1,6 +1,6 @@
 --- a/native/park-runtime/src/catalog/install.rs
 +++ b/native/park-runtime/src/catalog/install.rs
-@@ -23,6 +23,14 @@
+@@ -23,16 +23,24 @@
          return Err(Error::Config);
      }
      Ok(numbers)
@@ -13,23 +13,17 @@
 +        .ok_or(Error::Config)?;
 +    release(version.split(['+', '-']).next().ok_or(Error::Config)?)
  }
- pub struct PluginPreview {
-     pub manifest: Value,
-@@ -341,7 +349,7 @@
-         url: String,
-         expected: Option<&str>,
-         api: u64,
--        app: &str,
-+        _app: &str,
-         call: Invocation,
-     ) -> Result<PluginPreview, Error> {
-         if bytes.is_empty() || bytes.len() > 4 * 1024 * 1024 {
-@@ -359,7 +367,7 @@
-             call.clone(),
-         )?;
-         if manifest["apiVersion"].as_u64() != Some(api)
--            || release(manifest["minAppVersion"].as_str().ok_or(Error::Config)?)? > release(app)?
-+            || release(manifest["minAppVersion"].as_str().ok_or(Error::Config)?)? > bundled_release()?
-         {
-             return Err(Error::Unsupported);
-         }
+
+ /// Validate the protocol and the app-version range declared by a plugin.
+ /// `maxAppVersion` is an exclusive upper bound so a plugin can target a
+ /// release line with `maxAppVersion: "0.19.0"`.
+-pub fn compatible_manifest(manifest: &Value, app: &str, api: u64) -> Result<(), Error> {
++pub fn compatible_manifest(manifest: &Value, _app: &str, api: u64) -> Result<(), Error> {
+     if manifest["apiVersion"].as_u64() != Some(api) {
+         return Err(Error::Incompatible);
+     }
+-    let current = release(app)?;
++    let current = bundled_release()?;
+     let minimum = release(manifest["minAppVersion"].as_str().ok_or(Error::Config)?)?;
+     let maximum = manifest
+         .get("maxAppVersion")
